@@ -18,18 +18,24 @@ class ContactRepository {
         skip: skip,
       );
 
-      final maps = data
+      final contacts = data
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
 
-      await storage.saveContacts(maps);
+      await storage.saveContacts(contacts);
 
-      return maps.map((json) => Contact.fromJson(json)).toList();
+      return contacts
+          .map((json) => Contact.fromJson(json))
+          .toList();
     } catch (e) {
       final cached = storage.getContacts();
 
-      if (cached.isNotEmpty) {
-        return cached.map((json) => Contact.fromJson(json)).toList();
+      final page = cached.skip(skip).take(limit).toList();
+
+      if (page.isNotEmpty) {
+        return page
+            .map((json) => Contact.fromJson(json))
+            .toList();
       }
 
       rethrow;
@@ -38,12 +44,13 @@ class ContactRepository {
 
   Future<List<Contact>> searchContacts(String query) async {
     final cached = storage.getContacts();
+    final search = query.toLowerCase().trim();
 
     return cached
         .map((json) => Contact.fromJson(json))
         .where((contact) =>
-            contact.fullName.toLowerCase().contains(query.toLowerCase()) ||
-            contact.email.toLowerCase().contains(query.toLowerCase()))
+            contact.fullName.toLowerCase().contains(search) ||
+            contact.email.toLowerCase().contains(search))
         .toList();
   }
 }
