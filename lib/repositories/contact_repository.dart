@@ -24,18 +24,13 @@ class ContactRepository {
 
       await storage.saveContacts(contacts);
 
-      return contacts
-          .map((json) => Contact.fromJson(json))
-          .toList();
+      return contacts.map((json) => Contact.fromJson(json)).toList();
     } catch (e) {
       final cached = storage.getContacts();
-
       final page = cached.skip(skip).take(limit).toList();
 
       if (page.isNotEmpty) {
-        return page
-            .map((json) => Contact.fromJson(json))
-            .toList();
+        return page.map((json) => Contact.fromJson(json)).toList();
       }
 
       rethrow;
@@ -43,14 +38,31 @@ class ContactRepository {
   }
 
   Future<List<Contact>> searchContacts(String query) async {
-    final cached = storage.getContacts();
     final search = query.toLowerCase().trim();
 
-    return cached
-        .map((json) => Contact.fromJson(json))
-        .where((contact) =>
-            contact.fullName.toLowerCase().contains(search) ||
-            contact.email.toLowerCase().contains(search))
-        .toList();
+    if (search.isEmpty) {
+      return fetchContacts();
+    }
+
+    try {
+      final data = await api.searchContacts(search);
+
+      final contacts = data
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+
+      await storage.saveContacts(contacts);
+
+      return contacts.map((json) => Contact.fromJson(json)).toList();
+    } catch (e) {
+      final cached = storage.getContacts();
+
+      return cached
+          .map((json) => Contact.fromJson(json))
+          .where((contact) =>
+              contact.fullName.toLowerCase().contains(search) ||
+              contact.email.toLowerCase().contains(search))
+          .toList();
+    }
   }
 }
