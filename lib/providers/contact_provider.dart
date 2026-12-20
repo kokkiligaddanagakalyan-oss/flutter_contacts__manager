@@ -22,14 +22,61 @@ final contactRepositoryProvider = Provider<ContactRepository>((ref) {
 
 final searchQueryProvider = StateProvider<String>((ref) => '');
 
-final contactListProvider = FutureProvider<List<Contact>>((ref) async {
-  final repository = ref.watch(contactRepositoryProvider);
-  final query = ref.watch(searchQueryProvider);
+final contactListProvider =
+    AsyncNotifierProvider<ContactListNotifier, List<Contact>>(
+  ContactListNotifier.new,
+);
 
-  if (query.trim().isEmpty) {
-    return repository.fetchContacts();
+class ContactListNotifier extends AsyncNotifier<List<Contact>> {
+  int skip = 0;
+  final int limit = 20;
+  bool hasMore = true;
+  bool isLoadingMore = false;
+
+  @override
+  Future<List<Contact>> build() async {
+    skip = 0;
+    hasMore = true;
+
+    final repository = ref.read(contactRepositoryProvider);
+    return repository.fetchContacts(limit: limit, skip: 0);
   }
 
-  await Future.delayed(const Duration(milliseconds: 350));
-  return repository.searchContacts(query.trim());
-});
+  Future<void> loadMore() async {
+    if (!hasMore || isLoadingMore || state.isLoading) return;
+
+    isLoadingMore = true;
+
+    try {
+      final repository = ref.read(contactRepositoryProvider);
+      final next = await repository.fetchContacts(
+        limit: limit,
+        skip: skip + limit,
+      );
+
+      final current = state.value ?? [];
+      final ids = current.map((c) => c.id).toSet();
+      final unique = next.where((c) => !ids.contains(c.id)).toList();
+
+      skip += limit;
+      hasMore = next.length == limit;
+
+      state = AsyncData([...current, ...unique]);
+    } catch (e, st) {
+      state = AsyncError(e, st);
+    } finally {
+      isLoadingMore = false;
+    }
+  }
+
+  Future<void> refresh() async {
+    skip = 0;
+    hasMore = true;
+    state = const AsyncLoading();
+
+    state = await AsyncValue.guard(() async {
+      final repository = ref.read(contactRepositoryProvider);
+      return repository.fetchContacts(limit: limit, skip: 0);
+    });
+  }
+}
