@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/contact.dart';
@@ -9,12 +11,20 @@ final contactApiProvider = Provider<ContactApi>((ref) {
 });
 
 final contactRepositoryProvider = Provider<ContactRepository>((ref) {
-  final api = ref.watch(contactApiProvider);
-  return ContactRepository(api);
+  return ContactRepository(ref.watch(contactApiProvider));
 });
+
+final searchQueryProvider = StateProvider<String>((ref) => '');
 
 final contactListProvider =
     FutureProvider<List<Contact>>((ref) async {
   final repository = ref.watch(contactRepositoryProvider);
-  return repository.fetchContacts();
+  final query = ref.watch(searchQueryProvider);
+
+  if (query.trim().isEmpty) {
+    return repository.fetchContacts();
+  }
+
+  await Future.delayed(const Duration(milliseconds: 350));
+  return repository.searchContacts(query.trim());
 });
