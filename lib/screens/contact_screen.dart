@@ -4,11 +4,38 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/contact_provider.dart';
 import 'contact_details_screen.dart';
 
-class ContactScreen extends ConsumerWidget {
+class ContactScreen extends ConsumerStatefulWidget {
   const ContactScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ContactScreen> createState() => _ContactScreenState();
+}
+
+class _ContactScreenState extends ConsumerState<ContactScreen> {
+  final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+
+    _scrollController.addListener(() {
+      if (_scrollController.position.pixels >=
+          _scrollController.position.maxScrollExtent - 200) {
+        ref.read(contactListProvider.notifier).loadMore();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final contactsAsync = ref.watch(contactListProvider);
 
     return Scaffold(
@@ -21,6 +48,7 @@ class ContactScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
+              controller: _searchController,
               decoration: InputDecoration(
                 hintText: 'Search contacts...',
                 prefixIcon: const Icon(Icons.search),
@@ -40,26 +68,31 @@ class ContactScreen extends ConsumerWidget {
               ),
               error: (error, stackTrace) => Center(
                 child: ElevatedButton(
-                  onPressed: () =>
-                      ref.invalidate(contactListProvider),
+                  onPressed: () => ref.invalidate(contactListProvider),
                   child: const Text('Retry'),
                 ),
               ),
               data: (contacts) {
                 if (contacts.isEmpty) {
-                  return const Center(
-                    child: Text('No contacts found'),
-                  );
+                  return const Center(child: Text('No contacts found'));
                 }
 
                 return RefreshIndicator(
-                  onRefresh: () async {
-                    ref.invalidate(contactListProvider);
-                    await ref.read(contactListProvider.future);
-                  },
+                  onRefresh: () =>
+                      ref.read(contactListProvider.notifier).refresh(),
                   child: ListView.builder(
-                    itemCount: contacts.length,
+                    controller: _scrollController,
+                    itemCount: contacts.length + 1,
                     itemBuilder: (context, index) {
+                      if (index == contacts.length) {
+                        return const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Center(
+                            child: CircularProgressIndicator(),
+                          ),
+                        );
+                      }
+
                       final contact = contacts[index];
 
                       return ListTile(
@@ -73,16 +106,13 @@ class ContactScreen extends ConsumerWidget {
                         ),
                         title: Text(contact.fullName),
                         subtitle: Text(contact.email),
-                        trailing:
-                            const Icon(Icons.arrow_forward_ios),
+                        trailing: const Icon(Icons.arrow_forward_ios),
                         onTap: () {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (context) =>
-                                  ContactDetailsScreen(
-                                contact: contact,
-                              ),
+                                  ContactDetailsScreen(contact: contact),
                             ),
                           );
                         },
