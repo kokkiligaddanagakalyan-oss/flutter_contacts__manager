@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/contact_provider.dart';
+import 'contact_details_screen.dart';
 
 class ContactScreen extends ConsumerWidget {
   const ContactScreen({super.key});
@@ -20,21 +21,16 @@ class ContactScreen extends ConsumerWidget {
           child: CircularProgressIndicator(),
         ),
         error: (error, stackTrace) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text('Unable to load contacts'),
-              const SizedBox(height: 10),
-              ElevatedButton(
-                onPressed: () => ref.invalidate(contactListProvider),
-                child: const Text('Retry'),
-              ),
-            ],
+          child: ElevatedButton(
+            onPressed: () => ref.invalidate(contactListProvider),
+            child: const Text('Retry'),
           ),
         ),
         data: (contacts) {
           if (contacts.isEmpty) {
-            return const Center(child: Text('No contacts found'));
+            return const Center(
+              child: Text('No contacts found'),
+            );
           }
 
           return RefreshIndicator(
@@ -58,7 +54,16 @@ class ContactScreen extends ConsumerWidget {
                   ),
                   title: Text(contact.fullName),
                   subtitle: Text(contact.email),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  trailing: const Icon(Icons.arrow_forward_ios),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            ContactDetailsScreen(contact: contact),
+                      ),
+                    );
+                  },
                 );
               },
             ),
