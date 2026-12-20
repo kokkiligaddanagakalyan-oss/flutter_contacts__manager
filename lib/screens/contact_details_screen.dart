@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import '../models/contact.dart';
 
@@ -46,6 +47,21 @@ class ContactDetailsScreen extends StatelessWidget {
               leading: const Icon(Icons.phone),
               title: const Text('Phone'),
               subtitle: Text(contact.phone),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Edit feature coming next'),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.edit),
+                label: const Text('Edit Contact'),
+              ),
             ),
           ],
         ),
