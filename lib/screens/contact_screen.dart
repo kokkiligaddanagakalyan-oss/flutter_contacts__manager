@@ -1,3 +1,4 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/contact.dart';
 import '../providers/contact_provider.dart';
+import 'add_contact_screen.dart';
 import 'contact_details_screen.dart';
 
 class ContactScreen extends ConsumerStatefulWidget {
@@ -39,7 +41,6 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
 
     _debounce = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;
-
       setState(() {
         _searchText = value.trim();
       });
@@ -55,6 +56,38 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
       return contact.fullName.toLowerCase().contains(query) ||
           contact.email.toLowerCase().contains(query);
     }).toList();
+  }
+
+  Future<void> _openAddContact() async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AddContactScreen(),
+      ),
+    );
+
+    if (result == null || !mounted) return;
+
+    try {
+      await ref.read(contactListProvider.notifier).addContact(
+            firstName: result['firstName'] as String,
+            lastName: result['lastName'] as String,
+            email: result['email'] as String,
+            phone: result['phone'] as String,
+          );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Contact added successfully')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not add contact: $e')),
+      );
+    }
   }
 
   @override
@@ -73,6 +106,10 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
       appBar: AppBar(
         title: const Text('My Contacts'),
         centerTitle: true,
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _openAddContact,
+        child: const Icon(Icons.add),
       ),
       body: Column(
         children: [
