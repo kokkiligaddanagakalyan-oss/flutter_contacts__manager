@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'screens/contact_screen.dart';
+import 'services/contact_storage.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await ContactStorage().init();
+
   runApp(
     const ProviderScope(
       child: ContactManagerApp(),
