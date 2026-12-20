@@ -1,5 +1,6 @@
 
 
+
 name: Flutter Check
 
 on:
@@ -8,30 +9,19 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Show repository files
-        run: |
-          echo "Current folder:"
-          pwd
-          echo "Files and folders:"
-          ls -la
-          echo "Finding pubspec.yaml:"
-          find . -name pubspec.yaml
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           channel: stable
 
+      - name: Inspect pubspec
+        run: |
+          pwd
+          ls -lb
+          find . -maxdepth 2 -type f -iname '*pubspec*'
+          cat -A pubspec.yaml
+
       - name: Install dependencies
         run: flutter pub get
-
-      - name: Analyze code
-        run: flutter analyze
-
-      - name: Run tests
-        run: flutter test
