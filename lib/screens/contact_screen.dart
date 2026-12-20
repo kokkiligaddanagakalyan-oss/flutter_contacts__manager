@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/contact.dart';
 import '../providers/contact_provider.dart';
 import 'contact_details_screen.dart';
 
@@ -15,20 +18,48 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
 
+  Timer? _debounce;
+  String _searchText = '';
+
   @override
   void initState() {
     super.initState();
 
     _scrollController.addListener(() {
-      if (_scrollController.position.pixels >=
-          _scrollController.position.maxScrollExtent - 200) {
+      if (_searchText.isEmpty &&
+          _scrollController.position.pixels >=
+              _scrollController.position.maxScrollExtent - 200) {
         ref.read(contactListProvider.notifier).loadMore();
       }
     });
   }
 
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+
+      setState(() {
+        _searchText = value.trim();
+      });
+    });
+  }
+
+  List<Contact> _filterContacts(List<Contact> contacts) {
+    if (_searchText.isEmpty) return contacts;
+
+    final query = _searchText.toLowerCase();
+
+    return contacts.where((contact) {
+      return contact.fullName.toLowerCase().contains(query) ||
+          contact.email.toLowerCase().contains(query);
+    }).toList();
+  }
+
   @override
   void dispose() {
+    _debounce?.cancel();
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -49,16 +80,21 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
             padding: const EdgeInsets.all(12),
             child: TextField(
               controller: _searchController,
+              onChanged: _onSearchChanged,
               decoration: InputDecoration(
-                hintText: 'Search contacts...',
+                hintText: 'Search by name or email...',
                 prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    _searchController.clear();
+                    _onSearchChanged('');
+                  },
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              onChanged: (value) {
-                ref.read(searchQueryProvider.notifier).state = value;
-              },
             ),
           ),
           Expanded(
@@ -73,8 +109,12 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                 ),
               ),
               data: (contacts) {
-                if (contacts.isEmpty) {
-                  return const Center(child: Text('No contacts found'));
+                final filteredContacts = _filterContacts(contacts);
+
+                if (filteredContacts.isEmpty) {
+                  return const Center(
+                    child: Text('No contacts found'),
+                  );
                 }
 
                 return RefreshIndicator(
@@ -82,9 +122,10 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                       ref.read(contactListProvider.notifier).refresh(),
                   child: ListView.builder(
                     controller: _scrollController,
-                    itemCount: contacts.length + 1,
+                    itemCount: filteredContacts.length +
+                        (_searchText.isEmpty ? 1 : 0),
                     itemBuilder: (context, index) {
-                      if (index == contacts.length) {
+                      if (index == filteredContacts.length) {
                         return const Padding(
                           padding: EdgeInsets.all(16),
                           child: Center(
@@ -93,7 +134,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                         );
                       }
 
-                      final contact = contacts[index];
+                      final contact = filteredContacts[index];
 
                       return ListTile(
                         leading: CircleAvatar(
