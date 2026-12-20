@@ -1,4 +1,3 @@
-import 'package:uuid/uuid.dart';
 
 import '../models/contact.dart';
 import '../services/contact_api.dart';
@@ -7,8 +6,6 @@ import '../services/contact_storage.dart';
 class ContactRepository {
   final ContactApi api;
   final ContactStorage storage;
-
-  final Uuid _uuid = const Uuid();
 
   ContactRepository(this.api, this.storage);
 
@@ -44,7 +41,9 @@ class ContactRepository {
   Future<List<Contact>> searchContacts(String query) async {
     final search = query.toLowerCase().trim();
 
-    if (search.isEmpty) return fetchContacts();
+    if (search.isEmpty) {
+      return fetchContacts();
+    }
 
     try {
       final data = await api.searchContacts(search);
