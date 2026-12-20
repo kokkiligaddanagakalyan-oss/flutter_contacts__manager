@@ -1,3 +1,5 @@
+import 'package:uuid/uuid.dart';
+
 import '../models/contact.dart';
 import '../services/contact_api.dart';
 import '../services/contact_storage.dart';
@@ -5,6 +7,8 @@ import '../services/contact_storage.dart';
 class ContactRepository {
   final ContactApi api;
   final ContactStorage storage;
+
+  final Uuid _uuid = const Uuid();
 
   ContactRepository(this.api, this.storage);
 
@@ -24,13 +28,13 @@ class ContactRepository {
 
       await storage.saveContacts(contacts);
 
-      return contacts.map((json) => Contact.fromJson(json)).toList();
+      return contacts.map(Contact.fromJson).toList();
     } catch (e) {
       final cached = storage.getContacts();
       final page = cached.skip(skip).take(limit).toList();
 
       if (page.isNotEmpty) {
-        return page.map((json) => Contact.fromJson(json)).toList();
+        return page.map(Contact.fromJson).toList();
       }
 
       rethrow;
@@ -40,9 +44,7 @@ class ContactRepository {
   Future<List<Contact>> searchContacts(String query) async {
     final search = query.toLowerCase().trim();
 
-    if (search.isEmpty) {
-      return fetchContacts();
-    }
+    if (search.isEmpty) return fetchContacts();
 
     try {
       final data = await api.searchContacts(search);
@@ -53,16 +55,54 @@ class ContactRepository {
 
       await storage.saveContacts(contacts);
 
-      return contacts.map((json) => Contact.fromJson(json)).toList();
+      return contacts.map(Contact.fromJson).toList();
     } catch (e) {
-      final cached = storage.getContacts();
-
-      return cached
-          .map((json) => Contact.fromJson(json))
+      return storage
+          .getContacts()
+          .map(Contact.fromJson)
           .where((contact) =>
               contact.fullName.toLowerCase().contains(search) ||
               contact.email.toLowerCase().contains(search))
           .toList();
     }
+  }
+
+  Future<Contact> createContact({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String phone,
+  }) async {
+    final contact = Contact(
+      id: -DateTime.now().microsecondsSinceEpoch,
+      firstName: firstName,
+      lastName: lastName,
+      email: email,
+      phone: phone,
+      image: '',
+    );
+
+    await storage.addContact({
+      ...contact.toJson(),
+      'syncStatus': 'pending',
+      'operation': 'create',
+    });
+
+    return contact;
+  }
+
+  Future<void> updateContact(Contact contact) async {
+    await storage.updateContact(
+      contact.id.toString(),
+      {
+        ...contact.toJson(),
+        'syncStatus': 'pending',
+        'operation': 'update',
+      },
+    );
+  }
+
+  Future<void> deleteContact(int id) async {
+    await storage.deleteContact(id.toString());
   }
 }
