@@ -42,6 +42,25 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
     return repository.fetchContacts(limit: limit, skip: 0);
   }
 
+  Future<void> addContact({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String phone,
+  }) async {
+    final repository = ref.read(contactRepositoryProvider);
+
+    final contact = await repository.createContact(
+      firstName: firstName,
+      lastName: lastName,
+      email: email,
+      phone: phone,
+    );
+
+    final current = state.value ?? <Contact>[];
+    state = AsyncData([contact, ...current]);
+  }
+
   Future<void> loadMore() async {
     if (!hasMore || isLoadingMore || state.isLoading) return;
 
@@ -49,14 +68,15 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
 
     try {
       final repository = ref.read(contactRepositoryProvider);
+
       final next = await repository.fetchContacts(
         limit: limit,
         skip: skip + limit,
       );
 
-      final current = state.value ?? [];
-      final ids = current.map((c) => c.id).toSet();
-      final unique = next.where((c) => !ids.contains(c.id)).toList();
+      final current = state.value ?? <Contact>[];
+      final ids = current.map((contact) => contact.id).toSet();
+      final unique = next.where((contact) => !ids.contains(contact.id)).toList();
 
       skip += limit;
       hasMore = next.length == limit;
@@ -72,6 +92,7 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
   Future<void> refresh() async {
     skip = 0;
     hasMore = true;
+
     state = const AsyncLoading();
 
     state = await AsyncValue.guard(() async {
