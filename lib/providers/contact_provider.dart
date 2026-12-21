@@ -66,6 +66,7 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
     required String lastName,
     required String email,
     required String phone,
+    required String image,
   }) async {
     final repository = ref.read(contactRepositoryProvider);
 
@@ -74,6 +75,7 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
       lastName: lastName,
       email: email,
       phone: phone,
+      image: image,
     );
 
     state = state.whenData((contacts) => [
