@@ -1,5 +1,6 @@
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,7 +21,11 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   Timer? _debounce;
+
   String _searchText = '';
+  List<Contact>? _searchResults;
+  bool _isSearching = false;
+  int _searchRequestId = 0;
 
   @override
   void initState() {
@@ -37,20 +42,50 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
 
   void _onSearchChanged(String value) {
     _debounce?.cancel();
+
+    final requestId = ++_searchRequestId;
+
     _debounce = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;
-      setState(() => _searchText = value.trim());
+      unawaited(_performSearch(value.trim(), requestId));
     });
   }
 
-  List<Contact> _filterContacts(List<Contact> contacts) {
-    if (_searchText.isEmpty) return contacts;
-    final query = _searchText.toLowerCase();
+  Future<void> _performSearch(String query, int requestId) async {
+    if (query.isEmpty) {
+      setState(() {
+        _searchText = '';
+        _searchResults = null;
+        _isSearching = false;
+      });
+      return;
+    }
 
-    return contacts.where((contact) =>
-      contact.fullName.toLowerCase().contains(query) ||
-      contact.email.toLowerCase().contains(query)
-    ).toList();
+    setState(() {
+      _searchText = query;
+      _searchResults = null;
+      _isSearching = true;
+    });
+
+    try {
+      final results = await ref
+          .read(contactRepositoryProvider)
+          .searchContacts(query);
+
+      if (!mounted || requestId != _searchRequestId) return;
+
+      setState(() {
+        _searchResults = results;
+        _isSearching = false;
+      });
+    } catch (e) {
+      if (!mounted || requestId != _searchRequestId) return;
+
+      setState(() {
+        _searchResults = [];
+        _isSearching = false;
+      });
+    }
   }
 
   Future<void> _openAddContact() async {
@@ -78,6 +113,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
       );
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not add contact: $e')),
       );
@@ -87,6 +123,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _searchRequestId++;
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -160,19 +197,32 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                 ),
               ),
               data: (contacts) {
-                final filteredContacts = _filterContacts(contacts);
-
-                if (filteredContacts.isEmpty) {
+                if (_isSearching) {
                   return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                }
+
+                final displayedContacts = _searchText.isEmpty
+                    ? contacts
+                    : (_searchResults ?? <Contact>[]);
+
+                if (displayedContacts.isEmpty) {
+                  return Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.contacts_outlined,
-                            size: 65, color: Colors.grey),
-                        SizedBox(height: 12),
+                        const Icon(
+                          Icons.contacts_outlined,
+                          size: 65,
+                          color: Colors.grey,
+                        ),
+                        const SizedBox(height: 12),
                         Text(
-                          'No contacts found',
-                          style: TextStyle(
+                          _searchText.isEmpty
+                              ? 'No contacts found'
+                              : 'No matching contacts found',
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
                           ),
@@ -188,19 +238,9 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                   child: ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                    itemCount: filteredContacts.length +
-                        (_searchText.isEmpty ? 1 : 0),
+                    itemCount: displayedContacts.length,
                     itemBuilder: (context, index) {
-                      if (index == filteredContacts.length) {
-                        return const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Center(
-                            child: CircularProgressIndicator(),
-                          ),
-                        );
-                      }
-
-                      final contact = filteredContacts[index];
+                      final contact = displayedContacts[index];
 
                       return Card(
                         elevation: 1,
