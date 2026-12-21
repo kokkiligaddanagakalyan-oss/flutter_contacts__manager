@@ -53,17 +53,25 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
     return contacts;
   }
 
-  Future<void> addContact(Contact contact) async {
+  Future<void> addContact({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String phone,
+  }) async {
     final repository = ref.read(contactRepositoryProvider);
 
-    await repository.createContact(contact);
+    final newContact = await repository.createContact(
+      firstName: firstName,
+      lastName: lastName,
+      email: email,
+      phone: phone,
+    );
 
-    state = await AsyncValue.guard(() async {
-      return repository.fetchContacts(
-        limit: skip > 0 ? skip : limit,
-        skip: 0,
-      );
-    });
+    state = state.whenData((contacts) => [
+          newContact,
+          ...contacts,
+        ]);
   }
 
   Future<void> updateContact(Contact contact) async {
@@ -71,12 +79,9 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
 
     await repository.updateContact(contact);
 
-    state = await AsyncValue.guard(() async {
-      return repository.fetchContacts(
-        limit: skip > 0 ? skip : limit,
-        skip: 0,
-      );
-    });
+    state = state.whenData((contacts) => contacts.map((item) {
+          return item.id == contact.id ? contact : item;
+        }).toList());
   }
 
   Future<void> deleteContact(int id) async {
@@ -85,9 +90,7 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
     await repository.deleteContact(id);
 
     state = state.whenData(
-      (contacts) => contacts
-          .where((contact) => contact.id != id)
-          .toList(),
+      (contacts) => contacts.where((contact) => contact.id != id).toList(),
     );
   }
 
