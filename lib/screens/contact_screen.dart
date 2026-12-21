@@ -1,5 +1,6 @@
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -106,6 +107,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
         lastName: result['lastName'] as String,
         email: result['email'] as String,
         phone: result['phone'] as String,
+        image: result['image'] as String? ?? '',
       );
 
       if (!mounted) return;
@@ -152,6 +154,31 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _contactAvatar(Contact contact) {
+    final image = contact.image;
+
+    if (image.isEmpty) {
+      return const CircleAvatar(
+        radius: 26,
+        backgroundColor: Color(0xFFE5EDFF),
+        child: Icon(Icons.person, color: Color(0xFF246BFD)),
+      );
+    }
+
+    final isLocalImage = !image.startsWith('http://') &&
+        !image.startsWith('https://');
+
+    return CircleAvatar(
+      radius: 26,
+      backgroundColor: const Color(0xFFE5EDFF),
+      backgroundImage: isLocalImage
+          ? FileImage(File(image))
+          : NetworkImage(image) as ImageProvider,
+      onBackgroundImageError: (exception, stackTrace) {},
+      child: null,
     );
   }
 
@@ -312,19 +339,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                             horizontal: 16,
                             vertical: 8,
                           ),
-                          leading: CircleAvatar(
-                            radius: 26,
-                            backgroundColor: const Color(0xFFE5EDFF),
-                            backgroundImage: contact.image.isNotEmpty
-                                ? NetworkImage(contact.image)
-                                : null,
-                            child: contact.image.isEmpty
-                                ? const Icon(
-                                    Icons.person,
-                                    color: Color(0xFF246BFD),
-                                  )
-                                : null,
-                          ),
+                          leading: _contactAvatar(contact),
                           title: Text(
                             contact.fullName,
                             style: const TextStyle(
