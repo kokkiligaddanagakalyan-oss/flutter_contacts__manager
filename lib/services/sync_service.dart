@@ -9,6 +9,8 @@ class SyncService {
   final ContactRepository repository;
   final Connectivity connectivity;
 
+  FutureOr<void> Function()? onSyncComplete;
+
   StreamSubscription<List<ConnectivityResult>>? _subscription;
 
   bool _isSyncing = false;
@@ -17,6 +19,7 @@ class SyncService {
   SyncService({
     required this.repository,
     Connectivity? connectivity,
+    this.onSyncComplete,
   }) : connectivity = connectivity ?? Connectivity();
 
   Future<void> start() async {
@@ -43,12 +46,16 @@ class SyncService {
         return;
       }
 
-      // Retry up to 3 times with increasing delays.
       for (int attempt = 0; attempt < 3; attempt++) {
         if (_isDisposed) return;
 
         try {
           await repository.syncPendingOperations();
+
+          if (!_isDisposed && onSyncComplete != null) {
+            await onSyncComplete!();
+          }
+
           return;
         } catch (e) {
           if (attempt == 2) rethrow;
@@ -59,7 +66,7 @@ class SyncService {
         }
       }
     } catch (e) {
-      // Pending operations remain in local storage for a future retry.
+      // Pending operations remain stored for a future retry.
     } finally {
       _isSyncing = false;
     }
