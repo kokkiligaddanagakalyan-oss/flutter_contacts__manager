@@ -1,3 +1,4 @@
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/contact.dart';
@@ -61,6 +62,22 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
     state = AsyncData([contact, ...current]);
   }
 
+  Future<void> updateContact(Contact updatedContact) async {
+    final repository = ref.read(contactRepositoryProvider);
+
+    await repository.updateContact(updatedContact);
+
+    final current = state.value ?? <Contact>[];
+
+    state = AsyncData([
+      for (final contact in current)
+        if (contact.id == updatedContact.id)
+          updatedContact
+        else
+          contact,
+    ]);
+  }
+
   Future<void> loadMore() async {
     if (!hasMore || isLoadingMore || state.isLoading) return;
 
@@ -76,7 +93,8 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
 
       final current = state.value ?? <Contact>[];
       final ids = current.map((contact) => contact.id).toSet();
-      final unique = next.where((contact) => !ids.contains(contact.id)).toList();
+      final unique =
+          next.where((contact) => !ids.contains(contact.id)).toList();
 
       skip += limit;
       hasMore = next.length == limit;
