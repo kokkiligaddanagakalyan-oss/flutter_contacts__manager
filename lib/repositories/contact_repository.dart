@@ -25,10 +25,20 @@ class ContactRepository {
 
       await storage.saveContacts(contacts);
 
-      return contacts.map(Contact.fromJson).toList();
+      final cached = await storage.getContacts();
+
+      return cached
+          .map(Contact.fromJson)
+          .skip(skip)
+          .take(limit)
+          .toList();
     } catch (e) {
       final cached = await storage.getContacts();
-      final page = cached.skip(skip).take(limit).toList();
+
+      final page = cached
+          .skip(skip)
+          .take(limit)
+          .toList();
 
       if (page.isNotEmpty) {
         return page.map(Contact.fromJson).toList();
@@ -54,7 +64,14 @@ class ContactRepository {
 
       await storage.saveContacts(contacts);
 
-      return contacts.map(Contact.fromJson).toList();
+      final cached = await storage.getContacts();
+
+      return cached
+          .map(Contact.fromJson)
+          .where((contact) =>
+              contact.fullName.toLowerCase().contains(search) ||
+              contact.email.toLowerCase().contains(search))
+          .toList();
     } catch (e) {
       final cached = await storage.getContacts();
 
