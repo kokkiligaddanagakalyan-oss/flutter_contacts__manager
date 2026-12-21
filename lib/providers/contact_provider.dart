@@ -90,12 +90,13 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
 
     final savedContacts = await storage.getContacts();
 
-    final savedContact = savedContacts
+    final matchingContacts = savedContacts
         .where((item) => item['id'].toString() == contact.id.toString())
-        .map(Contact.fromJson)
-        .firstOrNull;
+        .toList();
 
-    if (savedContact == null) return;
+    if (matchingContacts.isEmpty) return;
+
+    final savedContact = Contact.fromJson(matchingContacts.first);
 
     state = state.whenData((contacts) {
       return contacts.map((item) {
@@ -142,7 +143,7 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
         ...uniqueContacts,
       ]);
 
-      skip += newContacts.length;
+      skip = skip + newContacts.length;
       hasMore = newContacts.length >= limit;
     } catch (e) {
       ref.read(paginationErrorProvider.notifier).state =
