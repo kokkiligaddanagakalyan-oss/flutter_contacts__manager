@@ -1,4 +1,5 @@
 
+
 name: Flutter Check
 
 on:
@@ -20,6 +21,10 @@ jobs:
       - name: Create Android platform
         run: flutter create --platforms=android .
 
+      - name: Add Internet permission
+        run: |
+          sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -36,4 +41,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Contacts-Manager-APK
-          path: build/app/outputs/flutter-apk/app-release.apk 
+          path: build/app/outputs/flutter-apk/app-release.apk
