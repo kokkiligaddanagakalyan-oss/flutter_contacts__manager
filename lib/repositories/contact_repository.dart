@@ -1,182 +1,91 @@
 
-import '../models/contact.dart';
-import '../services/contact_api.dart';
-import '../services/contact_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
-class ContactRepository {
-  final ContactApi api;
-  final ContactStorage storage;
+import 'package:contacts_manager/models/contact.dart';
+import 'package:contacts_manager/repositories/contact_repository.dart';
+import 'package:contacts_manager/services/contact_api.dart';
+import 'package:contacts_manager/services/contact_storage.dart';
 
-  ContactRepository(this.api, this.storage);
+class MockContactApi extends Mock implements ContactApi {}
 
-  Future<List<Contact>> fetchContacts({
-    int limit = 20,
-    int skip = 0,
-  }) async {
-    try {
-      final data = await api.fetchContacts(
-        limit: limit,
-        skip: skip,
+class MockContactStorage extends Mock implements ContactStorage {}
+
+class FakeContactMap extends Fake
+    implements Map<String, dynamic> {}
+
+void main() {
+  late MockContactApi api;
+  late MockContactStorage storage;
+  late ContactRepository repository;
+
+  setUpAll(() {
+    registerFallbackValue(FakeContactMap());
+  });
+
+  setUp(() {
+    api = MockContactApi();
+    storage = MockContactStorage();
+    repository = ContactRepository(api, storage);
+  });
+
+  group('Contact Repository Tests', () {
+    test('Create contact should save it as pending', () async {
+      when(() => storage.addContact(any()))
+          .thenAnswer((_) async {});
+
+      final contact = await repository.createContact(
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john@example.com',
+        phone: '1234567890',
       );
 
-      final contacts = data
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
+      expect(contact.fullName, 'John Doe');
+      expect(contact.syncStatus, 'pending');
+      expect(contact.operation, 'create');
 
-      await storage.saveContacts(contacts);
-
-      final cached = await storage.getContacts();
-
-      return cached
-          .map(Contact.fromJson)
-          .skip(skip)
-          .take(limit)
-          .toList();
-    } catch (e) {
-      final cached = await storage.getContacts();
-      final page = cached.skip(skip).take(limit).toList();
-
-      if (page.isNotEmpty) {
-        return page.map(Contact.fromJson).toList();
-      }
-
-      rethrow;
-    }
-  }
-
-  Future<List<Contact>> searchContacts(String query) async {
-    final search = query.toLowerCase().trim();
-
-    if (search.isEmpty) {
-      return fetchContacts();
-    }
-
-    try {
-      final data = await api.searchContacts(search);
-
-      final contacts = data
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
-
-      await storage.saveContacts(contacts);
-
-      final cached = await storage.getContacts();
-
-      return cached
-          .map(Contact.fromJson)
-          .where((contact) =>
-              contact.fullName.toLowerCase().contains(search) ||
-              contact.email.toLowerCase().contains(search))
-          .toList();
-    } catch (e) {
-      final cached = await storage.getContacts();
-
-      return cached
-          .map(Contact.fromJson)
-          .where((contact) =>
-              contact.fullName.toLowerCase().contains(search) ||
-              contact.email.toLowerCase().contains(search))
-          .toList();
-    }
-  }
-
-  Future<Contact> createContact({
-    required String firstName,
-    required String lastName,
-    required String email,
-    required String phone,
-  }) async {
-    final contact = Contact(
-      id: -DateTime.now().microsecondsSinceEpoch,
-      firstName: firstName,
-      lastName: lastName,
-      email: email,
-      phone: phone,
-      image: '',
-      syncStatus: 'pending',
-      operation: 'create',
-    );
-
-    await storage.addContact(contact.toJson());
-
-    return contact;
-  }
-
-  Future<void> updateContact(Contact contact) async {
-    final existing = (await storage.getContacts()).firstWhere(
-      (item) => item['id'].toString() == contact.id.toString(),
-      orElse: () => <String, dynamic>{},
-    );
-
-    final operation =
-        existing['operation'] == 'create' ? 'create' : 'update';
-
-    final updatedContact = Contact(
-      id: contact.id,
-      firstName: contact.firstName,
-      lastName: contact.lastName,
-      email: contact.email,
-      phone: contact.phone,
-      image: contact.image,
-      syncStatus: 'pending',
-      operation: operation,
-    );
-
-    await storage.updateContact(updatedContact.toJson());
-  }
-
-  Future<void> deleteContact(int id) async {
-    final existing = (await storage.getContacts()).firstWhere(
-      (item) => item['id'].toString() == id.toString(),
-      orElse: () => <String, dynamic>{},
-    );
-
-    if (existing['operation'] == 'create') {
-      await storage.deleteContact(id.toString());
-      return;
-    }
-
-    await storage.addContact({
-      'id': id,
-      'syncStatus': 'pending',
-      'operation': 'delete',
+      verify(() => storage.addContact(any())).called(1);
     });
-  }
 
-  Future<void> syncPendingOperations() async {
-    final pending = await storage.getPendingOperations();
+    test('Update contact should mark it as pending', () async {
+      const contact = Contact(
+        id: 10,
+        firstName: 'Alex',
+        lastName: 'Smith',
+        email: 'alex@example.com',
+        phone: '9876543210',
+        image: '',
+      );
 
-    for (final item in pending) {
-      final id = int.parse(item['id'].toString());
-      final operation = item['operation'];
+      when(() => storage.getContacts())
+          .thenAnswer((_) async => []);
 
-      if (operation == 'create') {
-        await api.createContact({
-          'firstName': item['firstName'],
-          'lastName': item['lastName'],
-          'email': item['email'],
-          'phone': item['phone'],
-        });
+      when(() => storage.updateContact(any()))
+          .thenAnswer((_) async {});
 
-        await storage.markAsSynced(id.toString());
-      } else if (operation == 'update') {
-        if (id > 0) {
-          await api.updateContact(id, {
-            'firstName': item['firstName'],
-            'lastName': item['lastName'],
-            'email': item['email'],
-            'phone': item['phone'],
-          });
-        }
+      await repository.updateContact(contact);
 
-        await storage.markAsSynced(id.toString());
-      } else if (operation == 'delete') {
-        if (id > 0) {
-          await api.deleteContact(id);
-        }
+      verify(() => storage.updateContact(any())).called(1);
+    });
 
-        await storage.deleteContact(id.toString());
-      }
-    }
-  }
+    test('Delete a locally created contact should remove it', () async {
+      when(() => storage.getContacts()).thenAnswer(
+        (_) async => [
+          {
+            'id': -123,
+            'firstName': 'John',
+            'operation': 'create',
+          }
+        ],
+      );
+
+      when(() => storage.deleteContact('-123'))
+          .thenAnswer((_) async {});
+
+      await repository.deleteContact(-123);
+
+      verify(() => storage.deleteContact('-123')).called(1);
+    });
+  });
 }
