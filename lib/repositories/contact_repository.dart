@@ -85,6 +85,7 @@ class ContactRepository {
     required String lastName,
     required String email,
     required String phone,
+    required String image,
   }) async {
     final contact = Contact(
       id: -DateTime.now().microsecondsSinceEpoch,
@@ -92,7 +93,7 @@ class ContactRepository {
       lastName: lastName,
       email: email,
       phone: phone,
-      image: '',
+      image: image,
       syncStatus: 'pending',
       operation: 'create',
     );
