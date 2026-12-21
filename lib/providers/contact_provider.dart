@@ -23,6 +23,10 @@ final contactRepositoryProvider = Provider<ContactRepository>((ref) {
 
 final searchQueryProvider = StateProvider<String>((ref) => '');
 
+final paginationLoadingProvider = StateProvider<bool>((ref) => false);
+
+final paginationErrorProvider = StateProvider<String?>((ref) => null);
+
 final contactListProvider =
     AsyncNotifierProvider<ContactListNotifier, List<Contact>>(
   ContactListNotifier.new,
@@ -39,6 +43,10 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
   Future<List<Contact>> build() async {
     skip = 0;
     hasMore = true;
+    isLoadingMore = false;
+
+    ref.read(paginationLoadingProvider.notifier).state = false;
+    ref.read(paginationErrorProvider.notifier).state = null;
 
     final repository = ref.read(contactRepositoryProvider);
 
@@ -70,7 +78,7 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
 
     state = state.whenData((contacts) => [
           newContact,
-          ...contacts,
+          ...contacts.where((item) => item.id != newContact.id),
         ]);
   }
 
@@ -79,9 +87,11 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
 
     await repository.updateContact(contact);
 
-    state = state.whenData((contacts) => contacts.map((item) {
-          return item.id == contact.id ? contact : item;
-        }).toList());
+    state = state.whenData((contacts) {
+      return contacts.map((item) {
+        return item.id == contact.id ? contact : item;
+      }).toList();
+    });
   }
 
   Future<void> deleteContact(int id) async {
@@ -95,9 +105,11 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
   }
 
   Future<void> loadMore() async {
-    if (isLoadingMore || !hasMore) return;
+    if (isLoadingMore || !hasMore || !state.hasValue) return;
 
     isLoadingMore = true;
+    ref.read(paginationLoadingProvider.notifier).state = true;
+    ref.read(paginationErrorProvider.notifier).state = null;
 
     try {
       final repository = ref.read(contactRepositoryProvider);
@@ -109,23 +121,37 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
 
       final currentContacts = state.value ?? [];
 
+      final existingIds = currentContacts.map((contact) => contact.id).toSet();
+
+      final uniqueContacts = newContacts
+          .where((contact) => !existingIds.contains(contact.id))
+          .toList();
+
       state = AsyncData([
         ...currentContacts,
-        ...newContacts,
+        ...uniqueContacts,
       ]);
 
       skip += newContacts.length;
       hasMore = newContacts.length >= limit;
-    } catch (e, stackTrace) {
-      state = AsyncError(e, stackTrace);
+    } catch (e) {
+      ref.read(paginationErrorProvider.notifier).state =
+          'Could not load more contacts. Scroll to retry.';
     } finally {
       isLoadingMore = false;
+      ref.read(paginationLoadingProvider.notifier).state = false;
     }
   }
 
   Future<void> refresh() async {
+    if (isLoadingMore) return;
+
     skip = 0;
     hasMore = true;
+    isLoadingMore = false;
+
+    ref.read(paginationLoadingProvider.notifier).state = false;
+    ref.read(paginationErrorProvider.notifier).state = null;
 
     state = const AsyncLoading();
 
