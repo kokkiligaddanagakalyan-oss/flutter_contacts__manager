@@ -6,6 +6,7 @@ class ContactStorage {
 
   Future<void> init() async {
     await Hive.initFlutter();
+
     if (!Hive.isBoxOpen(boxName)) {
       await Hive.openBox(boxName);
     }
@@ -36,6 +37,28 @@ class ContactStorage {
     return box.values
         .map((item) => Map<String, dynamic>.from(item as Map))
         .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getPendingOperations() async {
+    final box = Hive.box(boxName);
+
+    return box.values
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .where((contact) => contact['syncStatus'] == 'pending')
+        .toList();
+  }
+
+  Future<void> markAsSynced(String id) async {
+    final box = Hive.box(boxName);
+    final contact = box.get(id);
+
+    if (contact == null) return;
+
+    final updated = Map<String, dynamic>.from(contact as Map);
+    updated.remove('syncStatus');
+    updated.remove('operation');
+
+    await box.put(id, updated);
   }
 
   Future<void> deleteContact(String id) async {
