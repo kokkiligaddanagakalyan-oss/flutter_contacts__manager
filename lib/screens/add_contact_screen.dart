@@ -1,5 +1,9 @@
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
 class AddContactScreen extends StatefulWidget {
   const AddContactScreen({super.key});
@@ -16,6 +20,9 @@ class _AddContactScreenState extends State<AddContactScreen> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
 
+  String? _imagePath;
+  bool _isPickingImage = false;
+
   @override
   void dispose() {
     _firstNameController.dispose();
@@ -23,6 +30,57 @@ class _AddContactScreenState extends State<AddContactScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    if (_isPickingImage) return;
+
+    setState(() => _isPickingImage = true);
+
+    try {
+      final picker = ImagePicker();
+
+      final XFile? selectedImage = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1200,
+      );
+
+      if (selectedImage == null || !mounted) return;
+
+      final directory = await getApplicationDocumentsDirectory();
+
+      final extension = selectedImage.name.contains('.')
+          ? selectedImage.name.split('.').last
+          : 'jpg';
+
+      final fileName =
+          'contact_${DateTime.now().microsecondsSinceEpoch}.$extension';
+
+      final savedImage = await File(selectedImage.path).copy(
+        '${directory.path}/$fileName',
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _imagePath = savedImage.path;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Photo selected successfully')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not select photo: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isPickingImage = false);
+      }
+    }
   }
 
   void _saveContact() {
@@ -33,6 +91,7 @@ class _AddContactScreenState extends State<AddContactScreen> {
       'lastName': _lastNameController.text.trim(),
       'email': _emailController.text.trim(),
       'phone': _phoneController.text.trim(),
+      'image': _imagePath ?? '',
     });
   }
 
@@ -105,18 +164,61 @@ class _AddContactScreenState extends State<AddContactScreen> {
           padding: const EdgeInsets.all(20),
           children: [
             const SizedBox(height: 10),
-            const Center(
-              child: CircleAvatar(
-                radius: 42,
-                backgroundColor: Color(0xFFE5EDFF),
-                child: Icon(
-                  Icons.person_add_alt_1,
-                  size: 42,
-                  color: Color(0xFF246BFD),
+
+            Center(
+              child: GestureDetector(
+                onTap: _isPickingImage ? null : _pickImage,
+                child: Stack(
+                  children: [
+                    CircleAvatar(
+                      radius: 48,
+                      backgroundColor: const Color(0xFFE5EDFF),
+                      backgroundImage: _imagePath != null
+                          ? FileImage(File(_imagePath!))
+                          : null,
+                      child: _imagePath == null
+                          ? const Icon(
+                              Icons.person_add_alt_1,
+                              size: 42,
+                              color: Color(0xFF246BFD),
+                            )
+                          : null,
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: CircleAvatar(
+                        radius: 16,
+                        backgroundColor: const Color(0xFF246BFD),
+                        child: _isPickingImage
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.camera_alt,
+                                size: 17,
+                                color: Colors.white,
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: _pickImage,
+              icon: const Icon(Icons.photo_library_outlined),
+              label: const Text('Choose Photo from Gallery'),
+            ),
+
+            const SizedBox(height: 10),
             const Text(
               'Create New Contact',
               textAlign: TextAlign.center,
