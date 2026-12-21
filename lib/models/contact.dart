@@ -1,3 +1,4 @@
+
 class Contact {
   final int id;
   final String firstName;
@@ -5,6 +6,8 @@ class Contact {
   final String email;
   final String phone;
   final String image;
+  final String? syncStatus;
+  final String? operation;
 
   const Contact({
     required this.id,
@@ -13,6 +16,8 @@ class Contact {
     required this.email,
     required this.phone,
     required this.image,
+    this.syncStatus,
+    this.operation,
   });
 
   String get fullName => '$firstName $lastName';
@@ -25,6 +30,8 @@ class Contact {
       email: json['email'] as String? ?? '',
       phone: json['phone'] as String? ?? '',
       image: json['image'] as String? ?? '',
+      syncStatus: json['syncStatus'] as String?,
+      operation: json['operation'] as String?,
     );
   }
 
@@ -36,6 +43,8 @@ class Contact {
       'email': email,
       'phone': phone,
       'image': image,
+      if (syncStatus != null) 'syncStatus': syncStatus,
+      if (operation != null) 'operation': operation,
     };
   }
 }
