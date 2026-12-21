@@ -32,6 +32,8 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
     super.initState();
 
     _scrollController.addListener(() {
+      if (!_scrollController.hasClients) return;
+
       if (_searchText.isEmpty &&
           _scrollController.position.pixels >=
               _scrollController.position.maxScrollExtent - 200) {
@@ -132,6 +134,8 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
   @override
   Widget build(BuildContext context) {
     final contactsAsync = ref.watch(contactListProvider);
+    final isLoadingMore = ref.watch(paginationLoadingProvider);
+    final paginationError = ref.watch(paginationErrorProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FC),
@@ -232,14 +236,44 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                   );
                 }
 
+                final showPaginationFooter = _searchText.isEmpty &&
+                    (isLoadingMore || paginationError != null);
+
                 return RefreshIndicator(
                   onRefresh: () =>
                       ref.read(contactListProvider.notifier).refresh(),
                   child: ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                    itemCount: displayedContacts.length,
+                    itemCount: displayedContacts.length +
+                        (showPaginationFooter ? 1 : 0),
                     itemBuilder: (context, index) {
+                      if (index == displayedContacts.length) {
+                        if (isLoadingMore) {
+                          return const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Center(
+                              child: CircularProgressIndicator(),
+                            ),
+                          );
+                        }
+
+                        return Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Center(
+                            child: TextButton.icon(
+                              onPressed: () {
+                                ref
+                                    .read(contactListProvider.notifier)
+                                    .loadMore();
+                              },
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Retry loading contacts'),
+                            ),
+                          ),
+                        );
+                      }
+
                       final contact = displayedContacts[index];
 
                       return Card(
