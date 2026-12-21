@@ -34,7 +34,6 @@ class ContactRepository {
           .toList();
     } catch (e) {
       final cached = await storage.getContacts();
-
       final page = cached.skip(skip).take(limit).toList();
 
       if (page.isNotEmpty) {
@@ -112,11 +111,18 @@ class ContactRepository {
     final operation =
         existing['operation'] == 'create' ? 'create' : 'update';
 
-    await storage.updateContact({
-      ...contact.toJson(),
-      'syncStatus': 'pending',
-      'operation': operation,
-    });
+    final updatedContact = Contact(
+      id: contact.id,
+      firstName: contact.firstName,
+      lastName: contact.lastName,
+      email: contact.email,
+      phone: contact.phone,
+      image: contact.image,
+      syncStatus: 'pending',
+      operation: operation,
+    );
+
+    await storage.updateContact(updatedContact.toJson());
   }
 
   Future<void> deleteContact(int id) async {
