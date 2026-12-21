@@ -17,6 +17,13 @@ class ContactStorage {
 
     for (final contact in contacts) {
       final id = contact['id'].toString();
+      final existing = box.get(id);
+
+      // Do not overwrite locally pending changes.
+      if (existing is Map && existing['syncStatus'] == 'pending') {
+        continue;
+      }
+
       await box.put(id, contact);
     }
   }
@@ -36,6 +43,8 @@ class ContactStorage {
 
     return box.values
         .map((item) => Map<String, dynamic>.from(item as Map))
+        // Hide deleted contacts waiting for server sync.
+        .where((contact) => contact['operation'] != 'delete')
         .toList();
   }
 
