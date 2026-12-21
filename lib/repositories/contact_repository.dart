@@ -27,7 +27,7 @@ class ContactRepository {
 
       return contacts.map(Contact.fromJson).toList();
     } catch (e) {
-      final cached = storage.getContacts();
+      final cached = await storage.getContacts();
       final page = cached.skip(skip).take(limit).toList();
 
       if (page.isNotEmpty) {
@@ -56,8 +56,9 @@ class ContactRepository {
 
       return contacts.map(Contact.fromJson).toList();
     } catch (e) {
-      return storage
-          .getContacts()
+      final cached = await storage.getContacts();
+
+      return cached
           .map(Contact.fromJson)
           .where((contact) =>
               contact.fullName.toLowerCase().contains(search) ||
@@ -91,14 +92,11 @@ class ContactRepository {
   }
 
   Future<void> updateContact(Contact contact) async {
-    await storage.updateContact(
-      contact.id.toString(),
-      {
-        ...contact.toJson(),
-        'syncStatus': 'pending',
-        'operation': 'update',
-      },
-    );
+    await storage.updateContact({
+      ...contact.toJson(),
+      'syncStatus': 'pending',
+      'operation': 'update',
+    });
   }
 
   Future<void> deleteContact(int id) async {
