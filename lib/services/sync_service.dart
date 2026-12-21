@@ -12,6 +12,7 @@ class SyncService {
   StreamSubscription<List<ConnectivityResult>>? _subscription;
 
   bool _isSyncing = false;
+  bool _isDisposed = false;
 
   SyncService({
     required this.repository,
@@ -19,37 +20,53 @@ class SyncService {
   }) : connectivity = connectivity ?? Connectivity();
 
   Future<void> start() async {
-    await syncIfConnected();
+    if (_isDisposed) return;
 
-    _subscription ??=
-        connectivity.onConnectivityChanged.listen((results) {
+    _subscription ??= connectivity.onConnectivityChanged.listen((results) {
       if (results.any((result) => result != ConnectivityResult.none)) {
         syncIfConnected();
       }
     });
+
+    await syncIfConnected();
   }
 
   Future<void> syncIfConnected() async {
-    if (_isSyncing) return;
-
-    final results = await connectivity.checkConnectivity();
-
-    if (results.every((result) => result == ConnectivityResult.none)) {
-      return;
-    }
+    if (_isSyncing || _isDisposed) return;
 
     _isSyncing = true;
 
     try {
-      await repository.syncPendingOperations();
+      final results = await connectivity.checkConnectivity();
+
+      if (results.every((result) => result == ConnectivityResult.none)) {
+        return;
+      }
+
+      // Retry up to 3 times with increasing delays.
+      for (int attempt = 0; attempt < 3; attempt++) {
+        if (_isDisposed) return;
+
+        try {
+          await repository.syncPendingOperations();
+          return;
+        } catch (e) {
+          if (attempt == 2) rethrow;
+
+          await Future.delayed(
+            Duration(seconds: 2 * (attempt + 1)),
+          );
+        }
+      }
     } catch (e) {
-      // Pending operations can be retried later.
+      // Pending operations remain in local storage for a future retry.
     } finally {
       _isSyncing = false;
     }
   }
 
   Future<void> dispose() async {
+    _isDisposed = true;
     await _subscription?.cancel();
     _subscription = null;
   }
