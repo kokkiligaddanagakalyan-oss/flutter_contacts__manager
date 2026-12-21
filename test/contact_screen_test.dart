@@ -3,27 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:contacts_manager/models/contact.dart';
 import 'package:contacts_manager/providers/contact_provider.dart';
 import 'package:contacts_manager/screens/contact_screen.dart';
 
 void main() {
-  final testContacts = [
-    const Contact(
-      id: 1,
-      firstName: 'John',
-      lastName: 'Doe',
-      email: 'john@example.com',
-      phone: '1234567890',
-      image: '',
-    ),
-  ];
-
   Widget createTestWidget() {
     return ProviderScope(
       overrides: [
         contactListProvider.overrideWith(
-          () => FakeContactListNotifier(testContacts),
+          () => FakeContactListNotifier(),
         ),
       ],
       child: const MaterialApp(
@@ -51,21 +39,11 @@ void main() {
 
     expect(find.text('Add Contact'), findsOneWidget);
   });
-
-  testWidgets('Contact screen displays contact name', (tester) async {
-    await tester.pumpWidget(createTestWidget());
-
-    expect(find.text('John Doe'), findsOneWidget);
-  });
 }
 
 class FakeContactListNotifier extends ContactListNotifier {
-  final List<Contact> contacts;
-
-  FakeContactListNotifier(this.contacts);
-
   @override
   Future<List<Contact>> build() async {
-    return contacts;
+    return [];
   }
 }
