@@ -1,4 +1,6 @@
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -50,6 +52,33 @@ class ContactDetailsScreen extends ConsumerWidget {
     );
   }
 
+  Widget _contactPhoto(String image) {
+    if (image.isEmpty) {
+      return const CircleAvatar(
+        radius: 58,
+        backgroundColor: Color(0xFFE5EDFF),
+        child: Icon(
+          Icons.person,
+          size: 65,
+          color: Color(0xFF246BFD),
+        ),
+      );
+    }
+
+    final isLocalImage =
+        !image.startsWith('http://') &&
+        !image.startsWith('https://');
+
+    return CircleAvatar(
+      radius: 58,
+      backgroundColor: const Color(0xFFE5EDFF),
+      backgroundImage: isLocalImage
+          ? FileImage(File(image))
+          : NetworkImage(image) as ImageProvider,
+      onBackgroundImageError: (exception, stackTrace) {},
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final contacts = ref.watch(contactListProvider).valueOrNull ?? [];
@@ -79,20 +108,7 @@ class ContactDetailsScreen extends ConsumerWidget {
         children: [
           const SizedBox(height: 20),
           Center(
-            child: CircleAvatar(
-              radius: 58,
-              backgroundColor: const Color(0xFFE5EDFF),
-              backgroundImage: displayedContact.image.isNotEmpty
-                  ? NetworkImage(displayedContact.image)
-                  : null,
-              child: displayedContact.image.isEmpty
-                  ? const Icon(
-                      Icons.person,
-                      size: 65,
-                      color: Color(0xFF246BFD),
-                    )
-                  : null,
-            ),
+            child: _contactPhoto(displayedContact.image),
           ),
           const SizedBox(height: 18),
           Text(
