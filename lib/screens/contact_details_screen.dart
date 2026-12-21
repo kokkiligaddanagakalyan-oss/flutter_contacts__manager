@@ -1,8 +1,12 @@
 
 import 'package:flutter/material.dart';
-import '../models/contact.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class ContactDetailsScreen extends StatelessWidget {
+import '../models/contact.dart';
+import '../providers/contact_provider.dart';
+import 'edit_contact_screen.dart';
+
+class ContactDetailsScreen extends ConsumerWidget {
   final Contact contact;
 
   const ContactDetailsScreen({
@@ -47,7 +51,18 @@ class ContactDetailsScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final contacts = ref.watch(contactListProvider).valueOrNull ?? [];
+
+    Contact displayedContact = contact;
+
+    for (final item in contacts) {
+      if (item.id == contact.id) {
+        displayedContact = item;
+        break;
+      }
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FC),
       appBar: AppBar(
@@ -67,10 +82,10 @@ class ContactDetailsScreen extends StatelessWidget {
             child: CircleAvatar(
               radius: 58,
               backgroundColor: const Color(0xFFE5EDFF),
-              backgroundImage: contact.image.isNotEmpty
-                  ? NetworkImage(contact.image)
+              backgroundImage: displayedContact.image.isNotEmpty
+                  ? NetworkImage(displayedContact.image)
                   : null,
-              child: contact.image.isEmpty
+              child: displayedContact.image.isEmpty
                   ? const Icon(
                       Icons.person,
                       size: 65,
@@ -81,7 +96,7 @@ class ContactDetailsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            contact.fullName,
+            displayedContact.fullName,
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 25,
@@ -100,24 +115,53 @@ class ContactDetailsScreen extends StatelessWidget {
           _detailCard(
             Icons.email_outlined,
             'Email Address',
-            contact.email,
+            displayedContact.email,
           ),
           _detailCard(
             Icons.phone_outlined,
             'Phone Number',
-            contact.phone,
+            displayedContact.phone,
           ),
 
           const SizedBox(height: 20),
           SizedBox(
             height: 55,
             child: ElevatedButton.icon(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Edit feature coming next'),
+              onPressed: () async {
+                final updatedContact = await Navigator.push<Contact>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => EditContactScreen(
+                      contact: displayedContact,
+                    ),
                   ),
                 );
+
+                if (updatedContact == null || !context.mounted) {
+                  return;
+                }
+
+                try {
+                  await ref
+                      .read(contactListProvider.notifier)
+                      .updateContact(updatedContact);
+
+                  if (!context.mounted) return;
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Contact updated successfully'),
+                    ),
+                  );
+                } catch (e) {
+                  if (!context.mounted) return;
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Update failed: $e'),
+                    ),
+                  );
+                }
               },
               icon: const Icon(Icons.edit),
               label: const Text(
