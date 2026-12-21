@@ -1,6 +1,10 @@
 
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+
 import '../models/contact.dart';
 
 class EditContactScreen extends StatefulWidget {
@@ -23,6 +27,9 @@ class _EditContactScreenState extends State<EditContactScreen> {
   late final TextEditingController _emailController;
   late final TextEditingController _phoneController;
 
+  String? _imagePath;
+  bool _isPickingImage = false;
+
   @override
   void initState() {
     super.initState();
@@ -35,6 +42,8 @@ class _EditContactScreenState extends State<EditContactScreen> {
         TextEditingController(text: widget.contact.email);
     _phoneController =
         TextEditingController(text: widget.contact.phone);
+
+    _imagePath = widget.contact.image;
   }
 
   @override
@@ -46,6 +55,54 @@ class _EditContactScreenState extends State<EditContactScreen> {
     super.dispose();
   }
 
+  Future<void> _pickImage() async {
+    try {
+      setState(() {
+        _isPickingImage = true;
+      });
+
+      final picker = ImagePicker();
+
+      final selectedImage = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1200,
+      );
+
+      if (selectedImage == null) return;
+
+      final directory = await getApplicationDocumentsDirectory();
+
+      final extension = selectedImage.path.contains('.')
+          ? selectedImage.path.substring(
+              selectedImage.path.lastIndexOf('.'),
+            )
+          : '.jpg';
+
+      final savedImage = await File(selectedImage.path).copy(
+        '${directory.path}/contact_${DateTime.now().microsecondsSinceEpoch}$extension',
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _imagePath = savedImage.path;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not select photo: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isPickingImage = false;
+        });
+      }
+    }
+  }
+
   void _saveContact() {
     if (!_formKey.currentState!.validate()) return;
 
@@ -55,10 +112,56 @@ class _EditContactScreenState extends State<EditContactScreen> {
       lastName: _lastNameController.text.trim(),
       email: _emailController.text.trim(),
       phone: _phoneController.text.trim(),
-      image: widget.contact.image,
+      image: _imagePath ?? widget.contact.image,
+      syncStatus: widget.contact.syncStatus,
+      operation: widget.contact.operation,
     );
 
     Navigator.pop(context, updatedContact);
+  }
+
+  Widget _buildPhoto() {
+    final image = _imagePath ?? '';
+
+    Widget placeholder() {
+      return const CircleAvatar(
+        radius: 48,
+        backgroundColor: Color(0xFFE5EDFF),
+        child: Icon(
+          Icons.person,
+          size: 48,
+          color: Color(0xFF246BFD),
+        ),
+      );
+    }
+
+    if (image.isEmpty) return placeholder();
+
+    final isLocalImage =
+        !image.startsWith('http://') &&
+        !image.startsWith('https://');
+
+    return ClipOval(
+      child: SizedBox(
+        width: 96,
+        height: 96,
+        child: isLocalImage
+            ? Image.file(
+                File(image),
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return placeholder();
+                },
+              )
+            : Image.network(
+                image,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return placeholder();
+                },
+              ),
+      ),
+    );
   }
 
   Widget _buildField(
@@ -130,18 +233,25 @@ class _EditContactScreenState extends State<EditContactScreen> {
           padding: const EdgeInsets.all(20),
           children: [
             const SizedBox(height: 15),
-            const Center(
-              child: CircleAvatar(
-                radius: 42,
-                backgroundColor: Color(0xFFE5EDFF),
-                child: Icon(
-                  Icons.edit,
-                  size: 40,
-                  color: Color(0xFF246BFD),
+
+            Center(
+              child: _buildPhoto(),
+            ),
+
+            const SizedBox(height: 12),
+
+            Center(
+              child: OutlinedButton.icon(
+                onPressed: _isPickingImage ? null : _pickImage,
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(
+                  _isPickingImage ? 'Selecting...' : 'Change Photo',
                 ),
               ),
             ),
+
             const SizedBox(height: 20),
+
             const Text(
               'Update Contact Information',
               textAlign: TextAlign.center,
@@ -151,6 +261,7 @@ class _EditContactScreenState extends State<EditContactScreen> {
                 color: Color(0xFF172B4D),
               ),
             ),
+
             const SizedBox(height: 30),
 
             _buildField(
@@ -159,12 +270,14 @@ class _EditContactScreenState extends State<EditContactScreen> {
               Icons.person_outline,
               _firstNameController,
             ),
+
             _buildField(
               'Last Name',
               'Enter last name',
               Icons.person_outline,
               _lastNameController,
             ),
+
             _buildField(
               'Email Address',
               'example@email.com',
@@ -182,6 +295,7 @@ class _EditContactScreenState extends State<EditContactScreen> {
                 return null;
               },
             ),
+
             _buildField(
               'Phone Number',
               'Enter phone number',
@@ -191,6 +305,7 @@ class _EditContactScreenState extends State<EditContactScreen> {
             ),
 
             const SizedBox(height: 12),
+
             SizedBox(
               height: 55,
               child: ElevatedButton.icon(
