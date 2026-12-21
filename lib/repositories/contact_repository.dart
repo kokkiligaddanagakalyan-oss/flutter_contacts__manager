@@ -92,14 +92,73 @@ class ContactRepository {
   }
 
   Future<void> updateContact(Contact contact) async {
+    final existing = (await storage.getContacts()).firstWhere(
+      (item) => item['id'].toString() == contact.id.toString(),
+      orElse: () => <String, dynamic>{},
+    );
+
+    final operation =
+        existing['operation'] == 'create' ? 'create' : 'update';
+
     await storage.updateContact({
       ...contact.toJson(),
       'syncStatus': 'pending',
-      'operation': 'update',
+      'operation': operation,
     });
   }
 
   Future<void> deleteContact(int id) async {
-    await storage.deleteContact(id.toString());
+    final existing = (await storage.getContacts()).firstWhere(
+      (item) => item['id'].toString() == id.toString(),
+      orElse: () => <String, dynamic>{},
+    );
+
+    if (existing['operation'] == 'create') {
+      await storage.deleteContact(id.toString());
+      return;
+    }
+
+    await storage.addContact({
+      'id': id,
+      'syncStatus': 'pending',
+      'operation': 'delete',
+    });
+  }
+
+  Future<void> syncPendingOperations() async {
+    final pending = await storage.getPendingOperations();
+
+    for (final item in pending) {
+      final id = int.parse(item['id'].toString());
+      final operation = item['operation'];
+
+      if (operation == 'create') {
+        await api.createContact({
+          'firstName': item['firstName'],
+          'lastName': item['lastName'],
+          'email': item['email'],
+          'phone': item['phone'],
+        });
+
+        await storage.markAsSynced(id.toString());
+      } else if (operation == 'update') {
+        if (id > 0) {
+          await api.updateContact(id, {
+            'firstName': item['firstName'],
+            'lastName': item['lastName'],
+            'email': item['email'],
+            'phone': item['phone'],
+          });
+        }
+
+        await storage.markAsSynced(id.toString());
+      } else if (operation == 'delete') {
+        if (id > 0) {
+          await api.deleteContact(id);
+        }
+
+        await storage.deleteContact(id.toString());
+      }
+    }
   }
 }
