@@ -16,8 +16,8 @@ final contactStorageProvider = Provider<ContactStorage>((ref) {
 
 final contactRepositoryProvider = Provider<ContactRepository>((ref) {
   return ContactRepository(
-    ref.watch(contactApiProvider),
-    ref.watch(contactStorageProvider),
+    ref.read(contactApiProvider),
+    ref.read(contactStorageProvider),
   );
 });
 
@@ -31,6 +31,7 @@ final contactListProvider =
 class ContactListNotifier extends AsyncNotifier<List<Contact>> {
   int skip = 0;
   final int limit = 20;
+
   bool hasMore = true;
   bool isLoadingMore = false;
 
@@ -40,68 +41,80 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
     hasMore = true;
 
     final repository = ref.read(contactRepositoryProvider);
-    return repository.fetchContacts(limit: limit, skip: 0);
-  }
 
-  Future<void> addContact({
-    required String firstName,
-    required String lastName,
-    required String email,
-    required String phone,
-  }) async {
-    final repository = ref.read(contactRepositoryProvider);
-
-    final contact = await repository.createContact(
-      firstName: firstName,
-      lastName: lastName,
-      email: email,
-      phone: phone,
+    final contacts = await repository.fetchContacts(
+      limit: limit,
+      skip: 0,
     );
 
-    final current = state.value ?? <Contact>[];
-    state = AsyncData([contact, ...current]);
+    skip = contacts.length;
+    hasMore = contacts.length >= limit;
+
+    return contacts;
   }
 
-  Future<void> updateContact(Contact updatedContact) async {
+  Future<void> addContact(Contact contact) async {
     final repository = ref.read(contactRepositoryProvider);
 
-    await repository.updateContact(updatedContact);
+    await repository.createContact(contact);
 
-    final current = state.value ?? <Contact>[];
+    state = await AsyncValue.guard(() async {
+      return repository.fetchContacts(
+        limit: skip > 0 ? skip : limit,
+        skip: 0,
+      );
+    });
+  }
 
-    state = AsyncData([
-      for (final contact in current)
-        if (contact.id == updatedContact.id)
-          updatedContact
-        else
-          contact,
-    ]);
+  Future<void> updateContact(Contact contact) async {
+    final repository = ref.read(contactRepositoryProvider);
+
+    await repository.updateContact(contact);
+
+    state = await AsyncValue.guard(() async {
+      return repository.fetchContacts(
+        limit: skip > 0 ? skip : limit,
+        skip: 0,
+      );
+    });
+  }
+
+  Future<void> deleteContact(int id) async {
+    final repository = ref.read(contactRepositoryProvider);
+
+    await repository.deleteContact(id);
+
+    state = state.whenData(
+      (contacts) => contacts
+          .where((contact) => contact.id != id)
+          .toList(),
+    );
   }
 
   Future<void> loadMore() async {
-    if (!hasMore || isLoadingMore || state.isLoading) return;
+    if (isLoadingMore || !hasMore) return;
 
     isLoadingMore = true;
 
     try {
       final repository = ref.read(contactRepositoryProvider);
 
-      final next = await repository.fetchContacts(
+      final newContacts = await repository.fetchContacts(
         limit: limit,
-        skip: skip + limit,
+        skip: skip,
       );
 
-      final current = state.value ?? <Contact>[];
-      final ids = current.map((contact) => contact.id).toSet();
-      final unique =
-          next.where((contact) => !ids.contains(contact.id)).toList();
+      final currentContacts = state.value ?? [];
 
-      skip += limit;
-      hasMore = next.length == limit;
+      state = AsyncData([
+        ...currentContacts,
+        ...newContacts,
+      ]);
 
-      state = AsyncData([...current, ...unique]);
-    } catch (e, st) {
-      state = AsyncError(e, st);
+      skip += newContacts.length;
+      hasMore = newContacts.length >= limit;
+    } catch (e, stackTrace) {
+      state = AsyncError(e, stackTrace);
     } finally {
       isLoadingMore = false;
     }
@@ -115,7 +128,16 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
 
     state = await AsyncValue.guard(() async {
       final repository = ref.read(contactRepositoryProvider);
-      return repository.fetchContacts(limit: limit, skip: 0);
+
+      final contacts = await repository.fetchContacts(
+        limit: limit,
+        skip: 0,
+      );
+
+      skip = contacts.length;
+      hasMore = contacts.length >= limit;
+
+      return contacts;
     });
   }
 }
