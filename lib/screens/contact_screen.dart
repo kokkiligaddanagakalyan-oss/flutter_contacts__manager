@@ -1,6 +1,5 @@
 
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -38,24 +37,20 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
 
   void _onSearchChanged(String value) {
     _debounce?.cancel();
-
     _debounce = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;
-      setState(() {
-        _searchText = value.trim();
-      });
+      setState(() => _searchText = value.trim());
     });
   }
 
   List<Contact> _filterContacts(List<Contact> contacts) {
     if (_searchText.isEmpty) return contacts;
-
     final query = _searchText.toLowerCase();
 
-    return contacts.where((contact) {
-      return contact.fullName.toLowerCase().contains(query) ||
-          contact.email.toLowerCase().contains(query);
-    }).toList();
+    return contacts.where((contact) =>
+      contact.fullName.toLowerCase().contains(query) ||
+      contact.email.toLowerCase().contains(query)
+    ).toList();
   }
 
   Future<void> _openAddContact() async {
@@ -70,11 +65,11 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
 
     try {
       await ref.read(contactListProvider.notifier).addContact(
-            firstName: result['firstName'] as String,
-            lastName: result['lastName'] as String,
-            email: result['email'] as String,
-            phone: result['phone'] as String,
-          );
+        firstName: result['firstName'] as String,
+        lastName: result['lastName'] as String,
+        email: result['email'] as String,
+        phone: result['phone'] as String,
+      );
 
       if (!mounted) return;
 
@@ -83,7 +78,6 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not add contact: $e')),
       );
@@ -103,24 +97,41 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
     final contactsAsync = ref.watch(contactListProvider);
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F7FC),
       appBar: AppBar(
-        title: const Text('My Contacts'),
-        centerTitle: true,
+        backgroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: false,
+        title: const Text(
+          'My Contacts',
+          style: TextStyle(
+            color: Color(0xFF172B4D),
+            fontSize: 25,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: _openAddContact,
-        child: const Icon(Icons.add),
+        backgroundColor: const Color(0xFF246BFD),
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Add Contact'),
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
             child: TextField(
               controller: _searchController,
               onChanged: _onSearchChanged,
               decoration: InputDecoration(
-                hintText: 'Search by name or email...',
-                prefixIcon: const Icon(Icons.search),
+                hintText: 'Search name or email',
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: Color(0xFF246BFD),
+                ),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.clear),
                   onPressed: () {
@@ -128,8 +139,11 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                     _onSearchChanged('');
                   },
                 ),
+                filled: true,
+                fillColor: const Color(0xFFF3F6FB),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
                 ),
               ),
             ),
@@ -150,7 +164,21 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
 
                 if (filteredContacts.isEmpty) {
                   return const Center(
-                    child: Text('No contacts found'),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.contacts_outlined,
+                            size: 65, color: Colors.grey),
+                        SizedBox(height: 12),
+                        Text(
+                          'No contacts found',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   );
                 }
 
@@ -159,6 +187,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                       ref.read(contactListProvider.notifier).refresh(),
                   child: ListView.builder(
                     controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
                     itemCount: filteredContacts.length +
                         (_searchText.isEmpty ? 1 : 0),
                     itemBuilder: (context, index) {
@@ -173,27 +202,65 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
 
                       final contact = filteredContacts[index];
 
-                      return ListTile(
-                        leading: CircleAvatar(
-                          backgroundImage: contact.image.isNotEmpty
-                              ? NetworkImage(contact.image)
-                              : null,
-                          child: contact.image.isEmpty
-                              ? const Icon(Icons.person)
-                              : null,
+                      return Card(
+                        elevation: 1,
+                        color: Colors.white,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        title: Text(contact.fullName),
-                        subtitle: Text(contact.email),
-                        trailing: const Icon(Icons.arrow_forward_ios),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  ContactDetailsScreen(contact: contact),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          leading: CircleAvatar(
+                            radius: 26,
+                            backgroundColor: const Color(0xFFE5EDFF),
+                            backgroundImage: contact.image.isNotEmpty
+                                ? NetworkImage(contact.image)
+                                : null,
+                            child: contact.image.isEmpty
+                                ? const Icon(
+                                    Icons.person,
+                                    color: Color(0xFF246BFD),
+                                  )
+                                : null,
+                          ),
+                          title: Text(
+                            contact.fullName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: Color(0xFF172B4D),
                             ),
-                          );
-                        },
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 5),
+                            child: Text(
+                              contact.email,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.blueGrey,
+                              ),
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.arrow_forward_ios,
+                            size: 16,
+                            color: Color(0xFF246BFD),
+                          ),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    ContactDetailsScreen(contact: contact),
+                              ),
+                            );
+                          },
+                        ),
                       );
                     },
                   ),
