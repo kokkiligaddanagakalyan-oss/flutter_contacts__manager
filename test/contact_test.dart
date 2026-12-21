@@ -1,3 +1,4 @@
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:contacts_manager/models/contact.dart';
 
@@ -28,6 +29,57 @@ void main() {
 
       expect(contact.id, 2);
       expect(contact.fullName, 'Alex Smith');
+    });
+
+    test('Contact should convert to JSON', () {
+      const contact = Contact(
+        id: 3,
+        firstName: 'Sam',
+        lastName: 'Lee',
+        email: 'sam@example.com',
+        phone: '1234567890',
+        image: '',
+      );
+
+      final json = contact.toJson();
+
+      expect(json['id'], 3);
+      expect(json['firstName'], 'Sam');
+      expect(json['lastName'], 'Lee');
+    });
+
+    test('Contact should store pending sync status', () {
+      const contact = Contact(
+        id: 4,
+        firstName: 'Mike',
+        lastName: 'Brown',
+        email: 'mike@example.com',
+        phone: '1234567890',
+        image: '',
+        syncStatus: 'pending',
+        operation: 'create',
+      );
+
+      expect(contact.syncStatus, 'pending');
+      expect(contact.operation, 'create');
+    });
+
+    test('Contact JSON should include pending sync information', () {
+      const contact = Contact(
+        id: 5,
+        firstName: 'Anna',
+        lastName: 'Taylor',
+        email: 'anna@example.com',
+        phone: '1234567890',
+        image: '',
+        syncStatus: 'pending',
+        operation: 'update',
+      );
+
+      final json = contact.toJson();
+
+      expect(json['syncStatus'], 'pending');
+      expect(json['operation'], 'update');
     });
   });
 }
