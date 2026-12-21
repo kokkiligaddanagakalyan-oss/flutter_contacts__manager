@@ -20,7 +20,21 @@ Future<void> main() async {
   await storage.init();
 
   final repository = ContactRepository(api, storage);
-  final syncService = SyncService(repository: repository);
+
+  final container = ProviderContainer(
+    overrides: [
+      contactApiProvider.overrideWithValue(api),
+      contactStorageProvider.overrideWithValue(storage),
+      contactRepositoryProvider.overrideWithValue(repository),
+    ],
+  );
+
+  final syncService = SyncService(
+    repository: repository,
+    onSyncComplete: () {
+      container.invalidate(contactListProvider);
+    },
+  );
 
   try {
     await syncService.start();
@@ -29,23 +43,24 @@ Future<void> main() async {
   }
 
   runApp(
-    ProviderScope(
-      overrides: [
-        contactApiProvider.overrideWithValue(api),
-        contactStorageProvider.overrideWithValue(storage),
-        contactRepositoryProvider.overrideWithValue(repository),
-      ],
-      child: ContactManagerApp(syncService: syncService),
+    UncontrolledProviderScope(
+      container: container,
+      child: ContactManagerApp(
+        syncService: syncService,
+        container: container,
+      ),
     ),
   );
 }
 
 class ContactManagerApp extends StatefulWidget {
   final SyncService syncService;
+  final ProviderContainer container;
 
   const ContactManagerApp({
     super.key,
     required this.syncService,
+    required this.container,
   });
 
   @override
@@ -55,8 +70,13 @@ class ContactManagerApp extends StatefulWidget {
 class _ContactManagerAppState extends State<ContactManagerApp> {
   @override
   void dispose() {
-    unawaited(widget.syncService.dispose());
+    unawaited(_disposeServices());
     super.dispose();
+  }
+
+  Future<void> _disposeServices() async {
+    await widget.syncService.dispose();
+    widget.container.dispose();
   }
 
   @override
