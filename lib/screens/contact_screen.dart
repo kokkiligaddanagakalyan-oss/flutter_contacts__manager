@@ -131,6 +131,30 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
     super.dispose();
   }
 
+  Widget _syncIndicator(Contact contact) {
+    final isPending = contact.syncStatus == 'pending';
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          isPending ? Icons.sync : Icons.cloud_done_outlined,
+          size: 14,
+          color: isPending ? Colors.orange : Colors.green,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          isPending ? 'Pending Sync' : 'Synced',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: isPending ? Colors.orange.shade800 : Colors.green.shade700,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final contactsAsync = ref.watch(contactListProvider);
@@ -311,13 +335,20 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
                           ),
                           subtitle: Padding(
                             padding: const EdgeInsets.only(top: 5),
-                            child: Text(
-                              contact.email,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.blueGrey,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  contact.email,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.blueGrey,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                _syncIndicator(contact),
+                              ],
                             ),
                           ),
                           trailing: const Icon(
