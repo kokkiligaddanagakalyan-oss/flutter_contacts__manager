@@ -111,7 +111,6 @@ class ContactDetailsScreen extends ConsumerWidget {
             style: TextStyle(color: Colors.blueGrey),
           ),
           const SizedBox(height: 35),
-
           _detailCard(
             Icons.email_outlined,
             'Email Address',
@@ -122,8 +121,8 @@ class ContactDetailsScreen extends ConsumerWidget {
             'Phone Number',
             displayedContact.phone,
           ),
-
           const SizedBox(height: 20),
+
           SizedBox(
             height: 55,
             child: ElevatedButton.icon(
@@ -157,9 +156,7 @@ class ContactDetailsScreen extends ConsumerWidget {
                   if (!context.mounted) return;
 
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Update failed: $e'),
-                    ),
+                    SnackBar(content: Text('Update failed: $e')),
                   );
                 }
               },
@@ -174,6 +171,78 @@ class ContactDetailsScreen extends ConsumerWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF246BFD),
                 foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          SizedBox(
+            height: 55,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: const Text('Delete Contact?'),
+                    content: Text(
+                      'Are you sure you want to delete '
+                      '${displayedContact.fullName}?',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(dialogContext, false);
+                        },
+                        child: const Text('Cancel'),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(dialogContext, true);
+                        },
+                        child: const Text(
+                          'Delete',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+
+                if (confirm != true || !context.mounted) return;
+
+                try {
+                  await ref
+                      .read(contactListProvider.notifier)
+                      .deleteContact(displayedContact.id);
+
+                  if (!context.mounted) return;
+
+                  Navigator.pop(context);
+                } catch (e) {
+                  if (!context.mounted) return;
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Delete failed: $e'),
+                    ),
+                  );
+                }
+              },
+              icon: const Icon(Icons.delete_outline),
+              label: const Text(
+                'Delete Contact',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.red,
+                side: const BorderSide(color: Colors.red),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                 ),
