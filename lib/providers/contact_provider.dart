@@ -84,12 +84,22 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
 
   Future<void> updateContact(Contact contact) async {
     final repository = ref.read(contactRepositoryProvider);
+    final storage = ref.read(contactStorageProvider);
 
     await repository.updateContact(contact);
 
+    final savedContacts = await storage.getContacts();
+
+    final savedContact = savedContacts
+        .where((item) => item['id'].toString() == contact.id.toString())
+        .map(Contact.fromJson)
+        .firstOrNull;
+
+    if (savedContact == null) return;
+
     state = state.whenData((contacts) {
       return contacts.map((item) {
-        return item.id == contact.id ? contact : item;
+        return item.id == contact.id ? savedContact : item;
       }).toList();
     });
   }
