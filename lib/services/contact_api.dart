@@ -1,3 +1,4 @@
+
 import 'package:dio/dio.dart';
 
 class ContactApi {
@@ -31,5 +32,32 @@ class ContactApi {
     );
 
     return response.data['users'] as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> createContact(
+    Map<String, dynamic> contact,
+  ) async {
+    final response = await dio.post(
+      '/users/add',
+      data: contact,
+    );
+
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  Future<Map<String, dynamic>> updateContact(
+    int id,
+    Map<String, dynamic> contact,
+  ) async {
+    final response = await dio.put(
+      '/users/$id',
+      data: contact,
+    );
+
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  Future<void> deleteContact(int id) async {
+    await dio.delete('/users/$id');
   }
 }
