@@ -36,14 +36,10 @@ Future<void> main() async {
     ],
   );
 
-  syncService.onSyncComplete = () {
-    container.invalidate(contactListProvider);
-  };
-
   try {
     await syncService.start();
-  } catch (_) {
-    // App should open even if sync is unavailable.
+  } catch (e) {
+    debugPrint('Initial sync failed: $e');
   }
 
   runApp(
@@ -68,10 +64,12 @@ class ContactManagerApp extends StatefulWidget {
   });
 
   @override
-  State<ContactManagerApp> createState() => _ContactManagerAppState();
+  State<ContactManagerApp> createState() =>
+      _ContactManagerAppState();
 }
 
-class _ContactManagerAppState extends State<ContactManagerApp> {
+class _ContactManagerAppState
+    extends State<ContactManagerApp> {
   @override
   void dispose() {
     unawaited(_disposeServices());
