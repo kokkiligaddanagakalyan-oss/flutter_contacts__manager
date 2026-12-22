@@ -29,6 +29,14 @@ jobs:
       - name: Generate Android platform
         run: flutter create --platforms=android .
 
+      - name: Add Internet permission
+        run: |
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
+
+      - name: Verify Internet permission
+        run: |
+          grep -n 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
+
       - name: Install dependencies
         run: flutter pub get
 
