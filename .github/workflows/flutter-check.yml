@@ -1,5 +1,4 @@
 
-
 name: Flutter Check
 
 on:
@@ -21,9 +20,14 @@ jobs:
       - name: Create Android platform
         run: flutter create --platforms=android .
 
-      - name: Add Internet permission
+      - name: Ensure Internet permission
         run: |
-          sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
+          if ! grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml; then
+            sed -i '/<manifest/a\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
+          fi
+
+      - name: Verify Internet permission
+        run: grep -n 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
 
       - name: Install dependencies
         run: flutter pub get
