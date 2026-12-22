@@ -32,6 +32,7 @@ void main() {
         lastName: 'Doe',
         email: 'john@example.com',
         phone: '1234567890',
+        image: '',
       );
 
       expect(contact.fullName, 'John Doe');
