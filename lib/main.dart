@@ -21,25 +21,29 @@ Future<void> main() async {
 
   final repository = ContactRepository(api, storage);
 
+  final syncService = SyncService(
+    repository: repository,
+  );
+
   final container = ProviderContainer(
     overrides: [
       contactApiProvider.overrideWithValue(api),
       contactStorageProvider.overrideWithValue(storage),
       contactRepositoryProvider.overrideWithValue(repository),
+      syncCallbackProvider.overrideWithValue(
+        syncService.syncIfConnected,
+      ),
     ],
   );
 
-  final syncService = SyncService(
-    repository: repository,
-    onSyncComplete: () {
-      container.invalidate(contactListProvider);
-    },
-  );
+  syncService.onSyncComplete = () {
+    container.invalidate(contactListProvider);
+  };
 
   try {
     await syncService.start();
-  } catch (e) {
-    // App should still open if sync cannot start.
+  } catch (_) {
+    // App should open even if sync is unavailable.
   }
 
   runApp(
