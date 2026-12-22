@@ -16,6 +16,7 @@ class SyncService {
 
   bool _isSyncing = false;
   bool _isDisposed = false;
+  bool _syncRequestedAgain = false;
 
   SyncService({
     required this.repository,
@@ -26,57 +27,79 @@ class SyncService {
   Future<void> start() async {
     if (_isDisposed) return;
 
-    _subscription ??= connectivity.onConnectivityChanged.listen((results) {
-      if (results.any((result) => result != ConnectivityResult.none)) {
-        syncIfConnected();
-      }
-    });
+    _subscription ??= connectivity.onConnectivityChanged.listen(
+      (results) {
+        if (results.any(
+          (result) => result != ConnectivityResult.none,
+        )) {
+          syncIfConnected();
+        }
+      },
+    );
 
     await syncIfConnected();
   }
 
   Future<void> syncIfConnected() async {
-    if (_isSyncing || _isDisposed) return;
+    if (_isDisposed) return;
+
+    if (_isSyncing) {
+      _syncRequestedAgain = true;
+      return;
+    }
 
     _isSyncing = true;
 
     try {
-      final results = await connectivity.checkConnectivity();
+      do {
+        _syncRequestedAgain = false;
 
-      if (results.every((result) => result == ConnectivityResult.none)) {
-        debugPrint('SYNC: Device is offline.');
-        return;
-      }
-
-      for (int attempt = 0; attempt < 3; attempt++) {
         if (_isDisposed) return;
 
-        try {
-          debugPrint('SYNC: Attempt ${attempt + 1}');
+        final results = await connectivity.checkConnectivity();
 
-          await repository.syncPendingOperations();
-
-          debugPrint('SYNC: Pending operations processed successfully.');
-
-          if (!_isDisposed && onSyncComplete != null) {
-            await onSyncComplete!();
-          }
-
+        if (results.every(
+          (result) => result == ConnectivityResult.none,
+        )) {
+          debugPrint('SYNC: Device is offline.');
           return;
-        } catch (e, stackTrace) {
-          debugPrint('SYNC ERROR: $e');
-          debugPrint('SYNC STACK TRACE: $stackTrace');
-
-          if (attempt == 2) {
-            debugPrint('SYNC FAILED: All 3 attempts completed.');
-            rethrow;
-          }
-
-          await Future.delayed(
-            Duration(seconds: 2 * (attempt + 1)),
-          );
         }
-      }
+
+        bool success = false;
+
+        for (int attempt = 0; attempt < 3; attempt++) {
+          if (_isDisposed) return;
+
+          try {
+            debugPrint('SYNC: Attempt ${attempt + 1}');
+
+            await repository.syncPendingOperations();
+
+            debugPrint('SYNC: Sync completed successfully.');
+
+            success = true;
+            break;
+          } catch (e, stackTrace) {
+            debugPrint('SYNC ERROR: $e');
+            debugPrint('SYNC STACK TRACE: $stackTrace');
+
+            if (attempt < 2) {
+              await Future.delayed(
+                Duration(seconds: 2 * (attempt + 1)),
+              );
+            }
+          }
+        }
+
+        if (!success) {
+          debugPrint('SYNC FAILED: All attempts completed.');
+          return;
+        }
+
+        if (!_isDisposed && onSyncComplete != null) {
+          await onSyncComplete!();
+        }
+      } while (_syncRequestedAgain && !_isDisposed);
     } catch (e, stackTrace) {
       debugPrint('SYNC SERVICE ERROR: $e');
       debugPrint('SYNC SERVICE STACK TRACE: $stackTrace');
@@ -87,7 +110,9 @@ class SyncService {
 
   Future<void> dispose() async {
     _isDisposed = true;
+
     await _subscription?.cancel();
+
     _subscription = null;
   }
 }
