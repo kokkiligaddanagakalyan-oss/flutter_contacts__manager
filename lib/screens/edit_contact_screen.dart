@@ -307,3 +307,4 @@ class _EditContactScreenState extends State<EditContactScreen> {
     );
   }
 }
+
