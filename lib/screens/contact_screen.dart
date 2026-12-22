@@ -156,12 +156,14 @@ class ContactScreenState extends ConsumerState<ContactScreen> {
         !image.startsWith('http://') &&
         !image.startsWith('https://');
 
-    ImageProvider? photo;
+    ImageProvider<Object>? photo;
 
     if (image.isNotEmpty) {
-      photo = isLocalImage
-          ? FileImage(File(image))
-          : NetworkImage(image);
+      if (isLocalImage) {
+        photo = FileImage(File(image));
+      } else {
+        photo = NetworkImage(image);
+      }
     }
 
     return Card(
@@ -237,10 +239,6 @@ class ContactScreenState extends ConsumerState<ContactScreen> {
     final isLoadingMore = ref.watch(paginationLoadingProvider);
     final paginationError = ref.watch(paginationErrorProvider);
 
-    final contacts = _searchResults ??
-        contactsAsync.valueOrNull ??
-        <Contact>[];
-
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FC),
       appBar: AppBar(
@@ -297,7 +295,9 @@ class ContactScreenState extends ConsumerState<ContactScreen> {
                 ? const Center(child: CircularProgressIndicator())
                 : _searchResults != null
                     ? _searchResults!.isEmpty
-                        ? const Center(child: Text('No contacts found'))
+                        ? const Center(
+                            child: Text('No contacts found'),
+                          )
                         : ListView.builder(
                             padding: const EdgeInsets.only(
                               top: 12,
