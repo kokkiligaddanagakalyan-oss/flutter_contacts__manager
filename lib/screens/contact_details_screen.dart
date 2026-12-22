@@ -83,14 +83,10 @@ class ContactDetailsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final contacts = ref.watch(contactListProvider).valueOrNull ?? [];
 
-    Contact displayedContact = contact;
-
-    for (final item in contacts) {
-      if (item.id == contact.id) {
-        displayedContact = item;
-        break;
-      }
-    }
+    final displayedContact = contacts.firstWhere(
+      (item) => item.id == contact.id,
+      orElse: () => contact,
+    );
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FC),
@@ -107,10 +103,11 @@ class ContactDetailsScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(20),
         children: [
           const SizedBox(height: 20),
-          Center(
-            child: _contactPhoto(displayedContact.image),
-          ),
+
+          Center(child: _contactPhoto(displayedContact.image)),
+
           const SizedBox(height: 18),
+
           Text(
             displayedContact.fullName,
             textAlign: TextAlign.center,
@@ -120,24 +117,31 @@ class ContactDetailsScreen extends ConsumerWidget {
               color: Color(0xFF172B4D),
             ),
           ),
+
           const SizedBox(height: 8),
+
           const Text(
             'Contact Information',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.blueGrey),
           ),
+
           const SizedBox(height: 35),
+
           _detailCard(
             Icons.email_outlined,
             'Email Address',
             displayedContact.email,
           ),
+
           _detailCard(
             Icons.phone_outlined,
             'Phone Number',
             displayedContact.phone,
           ),
+
           const SizedBox(height: 20),
+
           SizedBox(
             height: 55,
             child: ElevatedButton.icon(
@@ -145,7 +149,7 @@ class ContactDetailsScreen extends ConsumerWidget {
                 final updatedContact = await Navigator.push<Contact>(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => EditContactScreen(
+                    builder: (_) => EditContactScreen(
                       contact: displayedContact,
                     ),
                   ),
@@ -167,8 +171,11 @@ class ContactDetailsScreen extends ConsumerWidget {
                   );
                 } catch (e) {
                   if (!context.mounted) return;
+
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Update failed: $e')),
+                    SnackBar(
+                      content: Text('Update failed: $e'),
+                    ),
                   );
                 }
               },
@@ -189,7 +196,9 @@ class ContactDetailsScreen extends ConsumerWidget {
               ),
             ),
           ),
+
           const SizedBox(height: 14),
+
           SizedBox(
             height: 55,
             child: OutlinedButton.icon(
@@ -228,11 +237,15 @@ class ContactDetailsScreen extends ConsumerWidget {
                       .deleteContact(displayedContact.id);
 
                   if (!context.mounted) return;
+
                   Navigator.pop(context);
                 } catch (e) {
                   if (!context.mounted) return;
+
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Delete failed: $e')),
+                    SnackBar(
+                      content: Text('Delete failed: $e'),
+                    ),
                   );
                 }
               },
