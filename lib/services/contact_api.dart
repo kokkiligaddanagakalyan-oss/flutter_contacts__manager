@@ -1,5 +1,6 @@
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 class ContactApi {
   final Dio dio = Dio(
@@ -42,6 +43,9 @@ class ContactApi {
       data: contact,
     );
 
+    debugPrint('CREATE API STATUS: ${response.statusCode}');
+    debugPrint('CREATE API RESPONSE: ${response.data}');
+
     return Map<String, dynamic>.from(response.data);
   }
 
@@ -49,15 +53,27 @@ class ContactApi {
     int id,
     Map<String, dynamic> contact,
   ) async {
-    final response = await dio.put(
-      '/users/$id',
-      data: contact,
-    );
+    try {
+      final response = await dio.put(
+        '/users/$id',
+        data: contact,
+      );
 
-    return Map<String, dynamic>.from(response.data);
+      debugPrint('UPDATE API STATUS: ${response.statusCode}');
+      debugPrint('UPDATE API RESPONSE: ${response.data}');
+
+      return Map<String, dynamic>.from(response.data);
+    } on DioException catch (e) {
+      debugPrint('UPDATE API ERROR: ${e.message}');
+      debugPrint('UPDATE API STATUS: ${e.response?.statusCode}');
+      debugPrint('UPDATE API RESPONSE: ${e.response?.data}');
+      rethrow;
+    }
   }
 
   Future<void> deleteContact(int id) async {
-    await dio.delete('/users/$id');
+    final response = await dio.delete('/users/$id');
+
+    debugPrint('DELETE API STATUS: ${response.statusCode}');
   }
 }
