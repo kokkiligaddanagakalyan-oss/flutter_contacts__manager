@@ -28,6 +28,10 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
   bool _isSearching = false;
   int _searchRequestId = 0;
 
+  static const Color primary = Color(0xFF246BFD);
+  static const Color background = Color(0xFFF4F7FC);
+  static const Color darkText = Color(0xFF172B4D);
+
   @override
   void initState() {
     super.initState();
@@ -81,7 +85,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
         _searchResults = results;
         _isSearching = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted || requestId != _searchRequestId) return;
 
       setState(() {
@@ -95,7 +99,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
     final result = await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
-        builder: (context) => const AddContactScreen(),
+        builder: (_) => const AddContactScreen(),
       ),
     );
 
@@ -133,27 +137,116 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
     super.dispose();
   }
 
-  Widget _syncIndicator(Contact contact) {
-    final isPending = contact.syncStatus == 'pending';
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          isPending ? Icons.sync : Icons.cloud_done_outlined,
-          size: 14,
-          color: isPending ? Colors.orange : Colors.green,
+  Widget _buildHeader(int count) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(25),
         ),
-        const SizedBox(width: 4),
-        Text(
-          isPending ? 'Pending Sync' : 'Synced',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: isPending ? Colors.orange.shade800 : Colors.green.shade700,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Welcome back!',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.blueGrey,
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: 5),
+          const Text(
+            'My Contacts',
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.bold,
+              color: darkText,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(17),
+            decoration: BoxDecoration(
+              color: primary,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                const CircleAvatar(
+                  radius: 23,
+                  backgroundColor: Colors.white24,
+                  child: Icon(
+                    Icons.people_alt_outlined,
+                    color: Colors.white,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Total Contacts',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 13,
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        'Your saved connections',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  '$count',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 30,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _searchController,
+            onChanged: _onSearchChanged,
+            decoration: InputDecoration(
+              hintText: 'Search name or email...',
+              prefixIcon: const Icon(Icons.search, color: primary),
+              suffixIcon: _searchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        _searchController.clear();
+                        _onSearchChanged('');
+                        setState(() {});
+                      },
+                    ),
+              filled: true,
+              fillColor: background,
+              contentPadding: const EdgeInsets.symmetric(vertical: 16),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(15),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -162,23 +255,86 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
 
     if (image.isEmpty) {
       return const CircleAvatar(
-        radius: 26,
+        radius: 27,
         backgroundColor: Color(0xFFE5EDFF),
-        child: Icon(Icons.person, color: Color(0xFF246BFD)),
+        child: Icon(Icons.person, color: primary, size: 30),
       );
     }
 
-    final isLocalImage = !image.startsWith('http://') &&
-        !image.startsWith('https://');
+    final isLocalImage =
+        !image.startsWith('http://') && !image.startsWith('https://');
 
     return CircleAvatar(
-      radius: 26,
+      radius: 27,
       backgroundColor: const Color(0xFFE5EDFF),
       backgroundImage: isLocalImage
           ? FileImage(File(image))
           : NetworkImage(image) as ImageProvider,
       onBackgroundImageError: (exception, stackTrace) {},
-      child: null,
+    );
+  }
+
+  Widget _syncIndicator(Contact contact) {
+    final pending = contact.syncStatus == 'pending';
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          pending ? Icons.sync : Icons.cloud_done_outlined,
+          size: 14,
+          color: pending ? Colors.orange : Colors.green,
+        ),
+        const SizedBox(width: 5),
+        Text(
+          pending ? 'Pending Sync' : 'Synced',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: pending ? Colors.orange.shade800 : Colors.green.shade700,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _emptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: const BoxDecoration(
+              color: Color(0xFFE5EDFF),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.contacts_outlined,
+              size: 55,
+              color: primary,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            _searchText.isEmpty
+                ? 'No contacts yet'
+                : 'No matching contacts',
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+              color: darkText,
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            _searchText.isEmpty
+                ? 'Tap Add Contact to get started.'
+                : 'Try searching with another name.',
+            style: const TextStyle(color: Colors.blueGrey),
+          ),
+        ],
+      ),
     );
   }
 
@@ -189,206 +345,154 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
     final paginationError = ref.watch(paginationErrorProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: false,
-        title: const Text(
-          'My Contacts',
-          style: TextStyle(
-            color: Color(0xFF172B4D),
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
+      backgroundColor: background,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openAddContact,
-        backgroundColor: const Color(0xFF246BFD),
+        backgroundColor: primary,
         foregroundColor: Colors.white,
+        elevation: 4,
         icon: const Icon(Icons.person_add_alt_1),
-        label: const Text('Add Contact'),
+        label: const Text(
+          'Add Contact',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
-      body: Column(
-        children: [
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            child: TextField(
-              controller: _searchController,
-              onChanged: _onSearchChanged,
-              decoration: InputDecoration(
-                hintText: 'Search name or email',
-                prefixIcon: const Icon(
-                  Icons.search,
-                  color: Color(0xFF246BFD),
-                ),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.clear),
-                  onPressed: () {
-                    _searchController.clear();
-                    _onSearchChanged('');
-                  },
-                ),
-                filled: true,
-                fillColor: const Color(0xFFF3F6FB),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+      body: SafeArea(
+        child: contactsAsync.when(
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: primary),
+          ),
+          error: (error, stackTrace) => Center(
+            child: ElevatedButton(
+              onPressed: () => ref.invalidate(contactListProvider),
+              child: const Text('Retry'),
             ),
           ),
-          Expanded(
-            child: contactsAsync.when(
-              loading: () => const Center(
-                child: CircularProgressIndicator(),
-              ),
-              error: (error, stackTrace) => Center(
-                child: ElevatedButton(
-                  onPressed: () => ref.invalidate(contactListProvider),
-                  child: const Text('Retry'),
-                ),
-              ),
-              data: (contacts) {
-                if (_isSearching) {
-                  return const Center(
-                    child: CircularProgressIndicator(),
-                  );
-                }
+          data: (contacts) {
+            final displayedContacts = _searchText.isEmpty
+                ? contacts
+                : (_searchResults ?? <Contact>[]);
 
-                final displayedContacts = _searchText.isEmpty
-                    ? contacts
-                    : (_searchResults ?? <Contact>[]);
-
-                if (displayedContacts.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.contacts_outlined,
-                          size: 65,
-                          color: Colors.grey,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          _searchText.isEmpty
-                              ? 'No contacts found'
-                              : 'No matching contacts found',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                final showPaginationFooter = _searchText.isEmpty &&
-                    (isLoadingMore || paginationError != null);
-
-                return RefreshIndicator(
-                  onRefresh: () =>
-                      ref.read(contactListProvider.notifier).refresh(),
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                    itemCount: displayedContacts.length +
-                        (showPaginationFooter ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      if (index == displayedContacts.length) {
-                        if (isLoadingMore) {
-                          return const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Center(
-                              child: CircularProgressIndicator(),
-                            ),
-                          );
-                        }
-
-                        return Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Center(
-                            child: TextButton.icon(
-                              onPressed: () {
-                                ref
-                                    .read(contactListProvider.notifier)
-                                    .loadMore();
-                              },
-                              icon: const Icon(Icons.refresh),
-                              label: const Text('Retry loading contacts'),
-                            ),
-                          ),
-                        );
-                      }
-
-                      final contact = displayedContacts[index];
-
-                      return Card(
-                        elevation: 1,
-                        color: Colors.white,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          leading: _contactAvatar(contact),
-                          title: Text(
-                            contact.fullName,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: Color(0xFF172B4D),
-                            ),
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 5),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  contact.email,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.blueGrey,
-                                  ),
+            return Column(
+              children: [
+                _buildHeader(contacts.length),
+                Expanded(
+                  child: _isSearching
+                      ? const Center(
+                          child: CircularProgressIndicator(color: primary),
+                        )
+                      : displayedContacts.isEmpty
+                          ? _emptyState()
+                          : RefreshIndicator(
+                              onRefresh: () => ref
+                                  .read(contactListProvider.notifier)
+                                  .refresh(),
+                              child: ListView.builder(
+                                controller: _scrollController,
+                                padding: const EdgeInsets.fromLTRB(
+                                  16, 18, 16, 100,
                                 ),
-                                const SizedBox(height: 6),
-                                _syncIndicator(contact),
-                              ],
-                            ),
-                          ),
-                          trailing: const Icon(
-                            Icons.arrow_forward_ios,
-                            size: 16,
-                            color: Color(0xFF246BFD),
-                          ),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    ContactDetailsScreen(contact: contact),
+                                itemCount: displayedContacts.length +
+                                    (_searchText.isEmpty &&
+                                            (isLoadingMore ||
+                                                paginationError != null)
+                                        ? 1
+                                        : 0),
+                                itemBuilder: (context, index) {
+                                  if (index == displayedContacts.length) {
+                                    if (isLoadingMore) {
+                                      return const Padding(
+                                        padding: EdgeInsets.all(18),
+                                        child: Center(
+                                          child: CircularProgressIndicator(),
+                                        ),
+                                      );
+                                    }
+
+                                    return Center(
+                                      child: TextButton.icon(
+                                        onPressed: () => ref
+                                            .read(contactListProvider.notifier)
+                                            .loadMore(),
+                                        icon: const Icon(Icons.refresh),
+                                        label: const Text('Retry loading'),
+                                      ),
+                                    );
+                                  }
+
+                                  final contact = displayedContacts[index];
+
+                                  return Card(
+                                    color: Colors.white,
+                                    elevation: 1,
+                                    margin: const EdgeInsets.only(bottom: 12),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(18),
+                                    ),
+                                    child: ListTile(
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 9,
+                                      ),
+                                      leading: _contactAvatar(contact),
+                                      title: Text(
+                                        contact.fullName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: darkText,
+                                        ),
+                                      ),
+                                      subtitle: Padding(
+                                        padding:
+                                            const EdgeInsets.only(top: 6),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              contact.email,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Colors.blueGrey,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 7),
+                                            _syncIndicator(contact),
+                                          ],
+                                        ),
+                                      ),
+                                      trailing: const Icon(
+                                        Icons.arrow_forward_ios,
+                                        size: 15,
+                                        color: primary,
+                                      ),
+                                      onTap: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                ContactDetailsScreen(
+                                              contact: contact,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  );
+                                },
                               ),
-                            );
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+                            ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
