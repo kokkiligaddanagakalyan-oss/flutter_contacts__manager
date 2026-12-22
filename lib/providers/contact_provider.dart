@@ -21,6 +21,11 @@ final contactRepositoryProvider = Provider<ContactRepository>((ref) {
   );
 });
 
+// Sync callback will be connected from main.dart.
+final syncCallbackProvider = Provider<Future<void> Function()?>(
+  (ref) => null,
+);
+
 final searchQueryProvider = StateProvider<String>((ref) => '');
 
 final paginationLoadingProvider = StateProvider<bool>((ref) => false);
@@ -38,6 +43,14 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
 
   bool hasMore = true;
   bool isLoadingMore = false;
+
+  Future<void> _syncAndRefresh() async {
+    final sync = ref.read(syncCallbackProvider);
+
+    if (sync != null) {
+      await sync();
+    }
+  }
 
   @override
   Future<List<Contact>> build() async {
@@ -82,6 +95,8 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
           newContact,
           ...contacts.where((item) => item.id != newContact.id),
         ]);
+
+    await _syncAndRefresh();
   }
 
   Future<void> updateContact(Contact contact) async {
@@ -96,15 +111,17 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
         .where((item) => item['id'].toString() == contact.id.toString())
         .toList();
 
-    if (matchingContacts.isEmpty) return;
+    if (matchingContacts.isNotEmpty) {
+      final savedContact = Contact.fromJson(matchingContacts.first);
 
-    final savedContact = Contact.fromJson(matchingContacts.first);
+      state = state.whenData((contacts) {
+        return contacts.map((item) {
+          return item.id == contact.id ? savedContact : item;
+        }).toList();
+      });
+    }
 
-    state = state.whenData((contacts) {
-      return contacts.map((item) {
-        return item.id == contact.id ? savedContact : item;
-      }).toList();
-    });
+    await _syncAndRefresh();
   }
 
   Future<void> deleteContact(int id) async {
@@ -115,6 +132,8 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
     state = state.whenData(
       (contacts) => contacts.where((contact) => contact.id != id).toList(),
     );
+
+    await _syncAndRefresh();
   }
 
   Future<void> loadMore() async {
