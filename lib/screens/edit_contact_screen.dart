@@ -29,6 +29,7 @@ class _EditContactScreenState extends State<EditContactScreen> {
 
   String? _imagePath;
   bool _isPickingImage = false;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -57,13 +58,9 @@ class _EditContactScreenState extends State<EditContactScreen> {
 
   Future<void> _pickImage() async {
     try {
-      setState(() {
-        _isPickingImage = true;
-      });
+      setState(() => _isPickingImage = true);
 
-      final picker = ImagePicker();
-
-      final selectedImage = await picker.pickImage(
+      final selectedImage = await ImagePicker().pickImage(
         source: ImageSource.gallery,
         imageQuality: 85,
         maxWidth: 1200,
@@ -85,25 +82,23 @@ class _EditContactScreenState extends State<EditContactScreen> {
 
       if (!mounted) return;
 
-      setState(() {
-        _imagePath = savedImage.path;
-      });
+      setState(() => _imagePath = savedImage.path);
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not select photo: $e')),
+        SnackBar(content: Text('Photo selection failed: $e')),
       );
     } finally {
       if (mounted) {
-        setState(() {
-          _isPickingImage = false;
-        });
+        setState(() => _isPickingImage = false);
       }
     }
   }
 
   void _saveContact() {
+    if (_isSaving) return;
+
     if (!_formKey.currentState!.validate()) return;
 
     final updatedContact = Contact(
@@ -117,13 +112,15 @@ class _EditContactScreenState extends State<EditContactScreen> {
       operation: widget.contact.operation,
     );
 
-    Navigator.pop(context, updatedContact);
+    debugPrint('EDIT SAVE: ${updatedContact.toJson()}');
+
+    Navigator.of(context).pop(updatedContact);
   }
 
   Widget _buildPhoto() {
     final image = _imagePath ?? '';
 
-    Widget placeholder() {
+    if (image.isEmpty) {
       return const CircleAvatar(
         radius: 48,
         backgroundColor: Color(0xFFE5EDFF),
@@ -134,8 +131,6 @@ class _EditContactScreenState extends State<EditContactScreen> {
         ),
       );
     }
-
-    if (image.isEmpty) return placeholder();
 
     final isLocalImage =
         !image.startsWith('http://') &&
@@ -149,16 +144,12 @@ class _EditContactScreenState extends State<EditContactScreen> {
             ? Image.file(
                 File(image),
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return placeholder();
-                },
+                errorBuilder: (_, __, ___) => const Icon(Icons.person),
               )
             : Image.network(
                 image,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return placeholder();
-                },
+                errorBuilder: (_, __, ___) => const Icon(Icons.person),
               ),
       ),
     );
@@ -233,13 +224,8 @@ class _EditContactScreenState extends State<EditContactScreen> {
           padding: const EdgeInsets.all(20),
           children: [
             const SizedBox(height: 15),
-
-            Center(
-              child: _buildPhoto(),
-            ),
-
+            Center(child: _buildPhoto()),
             const SizedBox(height: 12),
-
             Center(
               child: OutlinedButton.icon(
                 onPressed: _isPickingImage ? null : _pickImage,
@@ -249,9 +235,7 @@ class _EditContactScreenState extends State<EditContactScreen> {
                 ),
               ),
             ),
-
             const SizedBox(height: 20),
-
             const Text(
               'Update Contact Information',
               textAlign: TextAlign.center,
@@ -261,23 +245,19 @@ class _EditContactScreenState extends State<EditContactScreen> {
                 color: Color(0xFF172B4D),
               ),
             ),
-
             const SizedBox(height: 30),
-
             _buildField(
               'First Name',
               'Enter first name',
               Icons.person_outline,
               _firstNameController,
             ),
-
             _buildField(
               'Last Name',
               'Enter last name',
               Icons.person_outline,
               _lastNameController,
             ),
-
             _buildField(
               'Email Address',
               'example@email.com',
@@ -295,7 +275,6 @@ class _EditContactScreenState extends State<EditContactScreen> {
                 return null;
               },
             ),
-
             _buildField(
               'Phone Number',
               'Enter phone number',
@@ -303,17 +282,15 @@ class _EditContactScreenState extends State<EditContactScreen> {
               _phoneController,
               keyboardType: TextInputType.phone,
             ),
-
             const SizedBox(height: 12),
-
             SizedBox(
               height: 55,
               child: ElevatedButton.icon(
-                onPressed: _saveContact,
+                onPressed: _isSaving ? null : _saveContact,
                 icon: const Icon(Icons.save_outlined),
-                label: const Text(
-                  'Update Contact',
-                  style: TextStyle(
+                label: Text(
+                  _isSaving ? 'Saving...' : 'Update Contact',
+                  style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
                   ),
