@@ -26,11 +26,11 @@ jobs:
         with:
           channel: stable
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Check Flutter code
+        run: flutter analyze
 
       - name: Build Release APK
         run: flutter build apk --release
@@ -40,3 +40,4 @@ jobs:
         with:
           name: contacts-manager-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
