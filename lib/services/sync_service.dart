@@ -1,6 +1,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import '../repositories/contact_repository.dart';
@@ -43,6 +44,7 @@ class SyncService {
       final results = await connectivity.checkConnectivity();
 
       if (results.every((result) => result == ConnectivityResult.none)) {
+        debugPrint('SYNC: Device is offline.');
         return;
       }
 
@@ -50,23 +52,34 @@ class SyncService {
         if (_isDisposed) return;
 
         try {
+          debugPrint('SYNC: Attempt ${attempt + 1}');
+
           await repository.syncPendingOperations();
+
+          debugPrint('SYNC: Pending operations processed successfully.');
 
           if (!_isDisposed && onSyncComplete != null) {
             await onSyncComplete!();
           }
 
           return;
-        } catch (e) {
-          if (attempt == 2) rethrow;
+        } catch (e, stackTrace) {
+          debugPrint('SYNC ERROR: $e');
+          debugPrint('SYNC STACK TRACE: $stackTrace');
+
+          if (attempt == 2) {
+            debugPrint('SYNC FAILED: All 3 attempts completed.');
+            rethrow;
+          }
 
           await Future.delayed(
             Duration(seconds: 2 * (attempt + 1)),
           );
         }
       }
-    } catch (e) {
-      // Pending operations remain stored for a future retry.
+    } catch (e, stackTrace) {
+      debugPrint('SYNC SERVICE ERROR: $e');
+      debugPrint('SYNC SERVICE STACK TRACE: $stackTrace');
     } finally {
       _isSyncing = false;
     }
