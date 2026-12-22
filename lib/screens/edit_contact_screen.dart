@@ -29,7 +29,6 @@ class _EditContactScreenState extends State<EditContactScreen> {
 
   String? _imagePath;
   bool _isPickingImage = false;
-  bool _isSaving = false;
 
   @override
   void initState() {
@@ -97,8 +96,6 @@ class _EditContactScreenState extends State<EditContactScreen> {
   }
 
   void _saveContact() {
-    if (_isSaving) return;
-
     if (!_formKey.currentState!.validate()) return;
 
     final updatedContact = Contact(
@@ -111,8 +108,6 @@ class _EditContactScreenState extends State<EditContactScreen> {
       syncStatus: widget.contact.syncStatus,
       operation: widget.contact.operation,
     );
-
-    debugPrint('EDIT SAVE: ${updatedContact.toJson()}');
 
     Navigator.of(context).pop(updatedContact);
   }
@@ -144,12 +139,14 @@ class _EditContactScreenState extends State<EditContactScreen> {
             ? Image.file(
                 File(image),
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.person),
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.person),
               )
             : Image.network(
                 image,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.person),
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.person),
               ),
       ),
     );
@@ -286,11 +283,11 @@ class _EditContactScreenState extends State<EditContactScreen> {
             SizedBox(
               height: 55,
               child: ElevatedButton.icon(
-                onPressed: _isSaving ? null : _saveContact,
+                onPressed: _saveContact,
                 icon: const Icon(Icons.save_outlined),
-                label: Text(
-                  _isSaving ? 'Saving...' : 'Update Contact',
-                  style: const TextStyle(
+                label: const Text(
+                  'Update Contact',
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
                   ),
