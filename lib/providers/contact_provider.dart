@@ -1,4 +1,3 @@
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/contact.dart';
@@ -21,7 +20,6 @@ final contactRepositoryProvider = Provider<ContactRepository>((ref) {
   );
 });
 
-// Sync callback will be connected from main.dart.
 final syncCallbackProvider = Provider<Future<void> Function()?>(
   (ref) => null,
 );
@@ -44,22 +42,11 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
   bool hasMore = true;
   bool isLoadingMore = false;
 
-  Future<void> _syncAndRefresh() async {
-    final sync = ref.read(syncCallbackProvider);
-
-    if (sync != null) {
-      await sync();
-    }
-  }
-
   @override
   Future<List<Contact>> build() async {
     skip = 0;
     hasMore = true;
     isLoadingMore = false;
-
-    ref.read(paginationLoadingProvider.notifier).state = false;
-    ref.read(paginationErrorProvider.notifier).state = null;
 
     final repository = ref.read(contactRepositoryProvider);
 
@@ -95,33 +82,20 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
           newContact,
           ...contacts.where((item) => item.id != newContact.id),
         ]);
-
-    await _syncAndRefresh();
   }
 
   Future<void> updateContact(Contact contact) async {
     final repository = ref.read(contactRepositoryProvider);
-    final storage = ref.read(contactStorageProvider);
 
     await repository.updateContact(contact);
 
-    final savedContacts = await storage.getContacts();
+    final currentContacts = state.value ?? [];
 
-    final matchingContacts = savedContacts
-        .where((item) => item['id'].toString() == contact.id.toString())
-        .toList();
-
-    if (matchingContacts.isNotEmpty) {
-      final savedContact = Contact.fromJson(matchingContacts.first);
-
-      state = state.whenData((contacts) {
-        return contacts.map((item) {
-          return item.id == contact.id ? savedContact : item;
-        }).toList();
-      });
-    }
-
-    await _syncAndRefresh();
+    state = AsyncData(
+      currentContacts.map((item) {
+        return item.id == contact.id ? contact : item;
+      }).toList(),
+    );
   }
 
   Future<void> deleteContact(int id) async {
@@ -132,8 +106,6 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
     state = state.whenData(
       (contacts) => contacts.where((contact) => contact.id != id).toList(),
     );
-
-    await _syncAndRefresh();
   }
 
   Future<void> loadMore() async {
@@ -152,19 +124,15 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
       );
 
       final currentContacts = state.value ?? [];
-
-      final existingIds = currentContacts.map((contact) => contact.id).toSet();
+      final existingIds = currentContacts.map((c) => c.id).toSet();
 
       final uniqueContacts = newContacts
-          .where((contact) => !existingIds.contains(contact.id))
+          .where((c) => !existingIds.contains(c.id))
           .toList();
 
-      state = AsyncData([
-        ...currentContacts,
-        ...uniqueContacts,
-      ]);
+      state = AsyncData([...currentContacts, ...uniqueContacts]);
 
-      skip = skip + newContacts.length;
+      skip += newContacts.length;
       hasMore = newContacts.length >= limit;
     } catch (e) {
       ref.read(paginationErrorProvider.notifier).state =
@@ -180,7 +148,6 @@ class ContactListNotifier extends AsyncNotifier<List<Contact>> {
 
     skip = 0;
     hasMore = true;
-    isLoadingMore = false;
 
     ref.read(paginationLoadingProvider.notifier).state = false;
     ref.read(paginationErrorProvider.notifier).state = null;
