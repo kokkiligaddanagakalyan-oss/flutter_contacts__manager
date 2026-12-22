@@ -312,18 +312,43 @@ class ContactScreenState extends ConsumerState<ContactScreen> {
                           child: CircularProgressIndicator(),
                         ),
                         error: (error, stack) => Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text('Could not load contacts'),
-                              const SizedBox(height: 10),
-                              ElevatedButton(
-                                onPressed: () => ref
-                                    .read(contactListProvider.notifier)
-                                    .refresh(),
-                                child: const Text('Retry'),
-                              ),
-                            ],
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.cloud_off,
+                                  size: 45,
+                                  color: Colors.red,
+                                ),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Could not load contacts',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 17,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                SelectableText(
+                                  error.toString(),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.red,
+                                  ),
+                                ),
+                                const SizedBox(height: 15),
+                                ElevatedButton.icon(
+                                  onPressed: () => ref
+                                      .read(contactListProvider.notifier)
+                                      .refresh(),
+                                  icon: const Icon(Icons.refresh),
+                                  label: const Text('Retry'),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         data: (data) {
