@@ -34,10 +34,13 @@ class ContactRepository {
           .toList();
     } catch (e) {
       final cached = await storage.getContacts();
-      final page = cached.skip(skip).take(limit).toList();
 
-      if (page.isNotEmpty) {
-        return page.map(Contact.fromJson).toList();
+      if (cached.isNotEmpty) {
+        return cached
+            .map(Contact.fromJson)
+            .skip(skip)
+            .take(limit)
+            .toList();
       }
 
       rethrow;
@@ -47,37 +50,30 @@ class ContactRepository {
   Future<List<Contact>> searchContacts(String query) async {
     final search = query.toLowerCase().trim();
 
+    final cached = await storage.getContacts();
+
     if (search.isEmpty) {
-      return fetchContacts();
+      return cached.map(Contact.fromJson).toList();
     }
 
     try {
       final data = await api.searchContacts(search);
 
-      final contacts = data
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
-
-      await storage.saveContacts(contacts);
-
-      final cached = await storage.getContacts();
-
-      return cached
-          .map(Contact.fromJson)
-          .where((contact) =>
-              contact.fullName.toLowerCase().contains(search) ||
-              contact.email.toLowerCase().contains(search))
-          .toList();
-    } catch (e) {
-      final cached = await storage.getContacts();
-
-      return cached
-          .map(Contact.fromJson)
-          .where((contact) =>
-              contact.fullName.toLowerCase().contains(search) ||
-              contact.email.toLowerCase().contains(search))
-          .toList();
+      await storage.saveContacts(
+        data.map((item) => Map<String, dynamic>.from(item)).toList(),
+      );
+    } catch (_) {
+      // Use locally cached contacts when offline.
     }
+
+    final updatedCache = await storage.getContacts();
+
+    return updatedCache
+        .map(Contact.fromJson)
+        .where((contact) =>
+            contact.fullName.toLowerCase().contains(search) ||
+            contact.email.toLowerCase().contains(search))
+        .toList();
   }
 
   Future<Contact> createContact({
@@ -132,12 +128,13 @@ class ContactRepository {
       orElse: () => <String, dynamic>{},
     );
 
-    if (existing['operation'] == 'create') {
+    if (existing.isEmpty || existing['operation'] == 'create') {
       await storage.deleteContact(id.toString());
       return;
     }
 
-    await storage.addContact({
+    await storage.updateContact({
+      ...existing,
       'id': id,
       'syncStatus': 'pending',
       'operation': 'delete',
@@ -148,18 +145,31 @@ class ContactRepository {
     final pending = await storage.getPendingOperations();
 
     for (final item in pending) {
-      final id = int.parse(item['id'].toString());
+      final localId = item['id'].toString();
+      final id = int.parse(localId);
       final operation = item['operation'];
 
       if (operation == 'create') {
-        await api.createContact({
+        final response = await api.createContact({
           'firstName': item['firstName'],
           'lastName': item['lastName'],
           'email': item['email'],
           'phone': item['phone'],
         });
 
-        await storage.markAsSynced(id.toString());
+        final serverId = response['id'];
+
+        if (serverId == null) {
+          throw Exception('Server did not return contact ID');
+        }
+
+        final syncedContact = Map<String, dynamic>.from(item)
+          ..['id'] = serverId
+          ..remove('syncStatus')
+          ..remove('operation');
+
+        await storage.deleteContact(localId);
+        await storage.addContact(syncedContact);
       } else if (operation == 'update') {
         if (id > 0) {
           await api.updateContact(id, {
@@ -170,13 +180,13 @@ class ContactRepository {
           });
         }
 
-        await storage.markAsSynced(id.toString());
+        await storage.markAsSynced(localId);
       } else if (operation == 'delete') {
         if (id > 0) {
           await api.deleteContact(id);
         }
 
-        await storage.deleteContact(id.toString());
+        await storage.deleteContact(localId);
       }
     }
   }
